@@ -484,6 +484,7 @@ const A4_W = 3508, A4_H = 2480;
 const SCHOOL_NAME_POS = { x: 121, y: 55, maxX: 611 }; 
 const ADDR_POS = { x: 198, y: 94 };
 const SIGN_POS = { x: 434, y: 850, maxW: 180, maxH: 80 };
+const DEFAULT_PRIVATE_FIELDS = ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
 
 window.odiaDigits = ['୦','୧','୨','୩','୪','୫','୬','୭','୮','୯'];
 
@@ -509,6 +510,33 @@ function getStudentSource(d) {
     if (d.batchId || d.isExcel) return 'excel';
     if (d.synced === undefined && d.photoName === undefined && d.source !== 'manual') return 'excel';
     return 'manual';
+}
+
+function getStudentFieldValue(s, field) {
+    if (field === 'blood') return s.bloodGroup || s.blood || '';
+    if (field === 'phone') return s.mobile || s.phone || '';
+    return s[field] !== undefined && s[field] !== null ? String(s[field]) : '';
+}
+
+function getFieldLabel(field) {
+    if (field === 'dob') return 'D.O.B.';
+    if (field === 'blood') return 'BLOOD G.';
+    if (field === 'phone') return 'MOBILE';
+    return field.toUpperCase();
+}
+
+function getUniquePngFileName(student, usedFileNames) {
+    const safeName = (student.name || 'Student').toString().trim().replace(/[\/\\:*?"<>|]/g, '_') || 'Student';
+    const safeRoll = (student.roll !== undefined && student.roll !== null ? String(student.roll) : '').trim().replace(/[\/\\:*?"<>|]/g, '_');
+    const baseName = safeRoll ? `${safeName}_${safeRoll}` : safeName;
+    let fileName = `${baseName}.png`;
+    let suffix = 2;
+    while (usedFileNames.has(fileName.toLowerCase())) {
+        fileName = `${baseName}_${suffix}.png`;
+        suffix++;
+    }
+    usedFileNames.add(fileName.toLowerCase());
+    return fileName;
 }
 
 function toOdiaDigits(str){ 
@@ -575,16 +603,29 @@ window.assets = { template: null, font: null, aiModel: 'pending', mode: 'manual'
 const globalImageCache = {};
 async function loadCachedImage(url) {
     if (!url) return null;
-    if (url.startsWith('data:image/svg')) {
-        const img = new Image(); img.src = url;
+    if (url.startsWith('data:image/svg') || url.startsWith('blob:')) {
+        const img = new Image();
+        img.src = url;
         await new Promise(r => { img.onload = r; img.onerror = r; });
         return img;
     }
     if (globalImageCache[url]) return globalImageCache[url];
     const img = new Image(); img.crossOrigin = "Anonymous"; img.src = url;
     await new Promise(r => { img.onload = r; img.onerror = r; });
-    globalImageCache[url] = img;
+    if (img.naturalWidth > 0) globalImageCache[url] = img;
     return img;
+}
+
+async function blobToImage(blob) {
+    const imgUrl = URL.createObjectURL(blob);
+    try {
+        const img = new Image();
+        img.src = imgUrl;
+        await new Promise(r => { img.onload = r; img.onerror = r; });
+        return img;
+    } finally {
+        URL.revokeObjectURL(imgUrl);
+    }
 }
 
 function switchTab(tab) {
@@ -604,8 +645,8 @@ async function changeLanguage() {
         const resp = await fetch(bgFile);
         if(resp.ok) {
             const blob = await resp.blob();
-            const img = new Image(); img.src = URL.createObjectURL(blob);
-            img.onload = () => {
+            const img = await blobToImage(blob);
+            if (img.naturalWidth > 0) {
                 window.assets.template = img; window.assets.mode = 'auto';
                 document.getElementById('tplStatus').className = 'status-badge status-ok';
                 document.getElementById('tplStatus').textContent = `Auto-Loaded (${lang === 'odia' ? 'Odia' : 'English'})`;
@@ -814,6 +855,8 @@ async function quickSync() {
                 privateTemplateUrl: d.privateTemplateUrl || null
             });
             
+            let docTime = Number(d.lastModified) || 0;
+            if (docTime > maxId) maxId = docTime;
             let createTime = d.createdAt || 0;
             if (createTime > 0) {
                 schoolsMap[udise].firstActivity = Math.min(schoolsMap[udise].firstActivity || Infinity, createTime);
@@ -1168,7 +1211,7 @@ function renderTable(){
         tr.innerHTML = `<td style="text-align: center;"><input type="checkbox" class="sel" value="${s.id}" style="transform: scale(1.2);"></td><td><b>${i+1}</b></td>
         <td><img class="thumb" src="${photoSrc}" crossorigin="anonymous" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'40\\' height=\\'40\\' viewBox=\\'0 0 24 24\\' fill=\\'none\\' stroke=\\'%23ccc\\' stroke-width=\\'2\\' stroke-linecap=\\'round\\' stroke-linejoin=\\'round\\'%3E%3Cpath d=\\'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\\'/%3E%3Ccircle cx=\\'12\\' cy=\\'7\\' r=\\'4\\'/%3E%3C/svg%3E'"></td>
         <td style="font-weight: 600; color: #111;">${escapeHtml(s.name)}</td>
-        <td>${normalizeClass(s.class)}</td><td>${escapeHtml(s.roll)}</td><td>${escapeHtml(s.dob)}</td><td>${escapeHtml(s.bloodGroup)||'-'}</td>
+        <td>${normalizeClass(s.class)}</td><td>${escapeHtml(s.roll)}</td><td>${escapeHtml(s.dob)}</td><td>${escapeHtml(s.bloodGroup || s.blood)||'-'}</td>
         <td>${escapeHtml(s.mobile || s.phone || '-')}</td> 
         <td>${sourceBadge}</td>
         <td>${printStatusBadge}</td>
@@ -1304,20 +1347,24 @@ async function drawPrivateCard(s, sm) {
     canvas.width = CARD_W; canvas.height = CARD_H;
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, CARD_W, CARD_H); 
     
-    const layout = sm.layoutSettings;
-    const bgUrl = sm.privateTemplateUrl;
+    const layout = sm ? sm.layoutSettings : null;
+    const bgUrl = sm ? sm.privateTemplateUrl : null;
+    const fields = sm && sm.customFields && sm.customFields.length > 0 ? sm.customFields : DEFAULT_PRIVATE_FIELDS;
 
-    if (bgUrl && layout) {
-        try {
-            const bgImg = await loadCachedImage(bgUrl);
-            if(bgImg && bgImg.width > 0) ctx.drawImage(bgImg, 0, 0, CARD_W, CARD_H);
-        } catch(e) { console.log("Failed to load custom BG", e); }
+    if (layout) {
+        if (bgUrl) {
+            try {
+                const bgImg = await loadCachedImage(bgUrl);
+                if(bgImg && bgImg.width > 0) ctx.drawImage(bgImg, 0, 0, CARD_W, CARD_H);
+            } catch(e) { console.log("Failed to load custom BG", e); }
+        }
 
         if (layout.photo && layout.photo.show !== false && s.photoBase64) {
             const px = parseInt(layout.photo.x) || 200, py = parseInt(layout.photo.y) || 190, 
                   pw = parseInt(layout.photo.w) || 238, ph = parseInt(layout.photo.h) || 300, border = 4;
             const shape = layout.photo.shape || 'rect';
             const radius = parseInt(layout.photo.radius) || 0;
+            const outerRadius = radius > 0 ? radius + border : 0;
             
             ctx.save();
             ctx.fillStyle = '#000';
@@ -1325,7 +1372,7 @@ async function drawPrivateCard(s, sm) {
             if (shape === 'circle') {
                 ctx.arc(px + pw/2, py + ph/2, Math.min(pw, ph)/2 + border, 0, Math.PI*2);
             } else {
-                if (ctx.roundRect) ctx.roundRect(px - border, py - border, pw + border*2, ph + border*2, radius);
+                if (ctx.roundRect) ctx.roundRect(px - border, py - border, pw + border*2, ph + border*2, outerRadius);
                 else ctx.rect(px - border, py - border, pw + border*2, ph + border*2);
             }
             ctx.fill();
@@ -1360,7 +1407,6 @@ async function drawPrivateCard(s, sm) {
             ctx.restore(); 
         }
 
-        const fields = sm.customFields || ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
         for (const field of fields) {
             if (layout[field] && layout[field].show !== false) {
                 const l = layout[field];
@@ -1368,7 +1414,7 @@ async function drawPrivateCard(s, sm) {
                 ctx.font = `bold ${l.size || 26}px Arial`;
                 ctx.textAlign = l.align || 'left';
                 
-                let val = s[field] || s[field === 'phone' ? 'mobile' : field] || '';
+                let val = getStudentFieldValue(s, field);
                 
                 if (field === 'dob' && val) {
                     try { 
@@ -1378,11 +1424,7 @@ async function drawPrivateCard(s, sm) {
                 }
 
                 if (l.showLabel) {
-                     let label = field.toUpperCase();
-                     if(field === 'dob') label = "D.O.B.";
-                     if(field === 'blood') label = "BLOOD G.";
-                     if(field === 'phone') label = "MOBILE";
-                     val = `${label}: ${val}`;
+                    val = `${getFieldLabel(field)}: ${val}`;
                 }
                 
                 ctx.fillText(val, parseInt(l.x) || 0, parseInt(l.y) || 0);
@@ -1425,10 +1467,9 @@ async function drawPrivateCard(s, sm) {
 
         ctx.fillStyle = '#1e293b'; ctx.textAlign = 'left';
         let startY = 560;
-        const fields = sm.customFields && sm.customFields.length > 0 ? sm.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
 
         for (const field of fields) {
-            let val = s[field] || s[field === 'phone' ? 'mobile' : field] || '-';
+            let val = getStudentFieldValue(s, field) || '-';
             if (field === 'dob' && val !== '-') {
                 try { 
                     const parts = val.split(/[-/]/); 
@@ -1442,12 +1483,7 @@ async function drawPrivateCard(s, sm) {
                 startY += 55;
             } else {
                 ctx.font = 'bold 26px Arial';
-                let label = field.toUpperCase();
-                if(field === 'dob') label = "D.O.B.";
-                if(field === 'blood') label = "BLOOD G.";
-                if(field === 'phone') label = "MOBILE";
-                
-                ctx.fillText(`${label}: ${val}`, 40, startY);
+                ctx.fillText(`${getFieldLabel(field)}: ${val}`, 40, startY);
                 startY += 45;
             }
         }
@@ -1520,7 +1556,8 @@ async function drawGovtCard(s, sm) {
     ctx.fillText(toOdiaDigits(s.roll), tx, Math.round((718+38)*scale));
     ctx.fillText(toOdiaDigits(s.mobile || s.phone || ''), tx, Math.round((789+38)*scale));
     
-    if(s.bloodGroup){ ctx.fillStyle = 'white'; ctx.font = `${Math.round(23*scale)}px OdiaFont`; ctx.fillText(s.bloodGroup, Math.round(480*scale), Math.round((360+23)*scale)); }
+    const bloodGroup = s.bloodGroup || s.blood;
+    if(bloodGroup){ ctx.fillStyle = 'white'; ctx.font = `${Math.round(23*scale)}px OdiaFont`; ctx.fillText(bloodGroup, Math.round(480*scale), Math.round((360+23)*scale)); }
 
     return await new Promise(r => canvas.toBlob(r, 'image/png'));
 }
@@ -1549,8 +1586,7 @@ document.getElementById('verifyBtn').onclick = async () => {
         for(let i=0; i<targets.length; i++) {
             btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Drawing ${i+1}/${targets.length}...`;
             const blob = await drawCard(targets[i]);
-            const imgUrl = URL.createObjectURL(blob);
-            const imgObj = await loadCachedImage(imgUrl);
+            const imgObj = await blobToImage(blob);
 
             const tempCvs = document.createElement('canvas'); tempCvs.width = CARD_W; tempCvs.height = CARD_H;
             const tctx = tempCvs.getContext('2d');
@@ -1589,14 +1625,15 @@ document.getElementById('generateBtn').onclick = async () => {
     const verifyPdf = new jsPDF({ unit:'px', format:[CARD_W, CARD_H] });
 
     const imgs = [];
+    const usedPngFileNames = new Set();
     try {
     for(let i = 0; i < targets.length; i++) {
         btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Drawing ${i+1}/${targets.length}...`;
         const blob = await drawCard(targets[i]);
-        folder.file(`${targets[i].name}_${targets[i].roll}.png`, blob);
+        const fileName = getUniquePngFileName(targets[i], usedPngFileNames);
+        folder.file(fileName, blob);
         
-        const imgUrl = URL.createObjectURL(blob);
-        const imgObj = await loadCachedImage(imgUrl);
+        const imgObj = await blobToImage(blob);
         imgs.push(imgObj);
 
         const tempCvs = document.createElement('canvas'); tempCvs.width = CARD_W; tempCvs.height = CARD_H;
@@ -1672,13 +1709,12 @@ async function openSchoolEdit(udise){
     document.getElementById('esUdisePass').value = s.udisePass || '';
 
     const pContainer = document.getElementById('esPrivateFieldsContainer');
-    const gPassBox = document.getElementById('govtPassBox');
     
     if (s.schoolType === 'private') {
         pContainer.classList.remove('hidden');
         
         const allFields = ['name', 'class', 'roll', 'dob', 'blood', 'phone', 'father', 'mother', 'address'];
-        const activeFields = s.customFields && s.customFields.length > 0 ? s.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
+        const activeFields = s.customFields && s.customFields.length > 0 ? s.customFields : DEFAULT_PRIVATE_FIELDS;
         let html = '';
         allFields.forEach(f => {
             const checked = activeFields.includes(f) ? 'checked' : '';
@@ -1722,7 +1758,8 @@ document.getElementById('saveSchoolBtn').onclick = async () => {
         pin: document.getElementById('esPin').value.trim(),
         udise: newUdise,
         appPassword: document.getElementById('esAppPassword').value.trim(),
-        udisePass: document.getElementById('esUdisePass').value.trim()
+        udisePass: document.getElementById('esUdisePass').value.trim(),
+        lastModified: Date.now()
     };
 
     if (s.schoolType === 'private') {
@@ -1872,7 +1909,7 @@ function openEditModal(id){
     document.getElementById('editClass').value = normalizeClass(s.class);
     document.getElementById('editRoll').value = s.roll || '';
     document.getElementById('editDob').value = s.dob || '';
-    document.getElementById('editBlood').value = s.bloodGroup || '';
+    document.getElementById('editBlood').value = s.bloodGroup || s.blood || '';
     document.getElementById('editPhone').value = s.mobile || s.phone || '';
     
     document.getElementById('editFather').value = s.father || '';
@@ -1881,7 +1918,7 @@ function openEditModal(id){
 
     const targetUdise = activeUdise || s.udise || ('NO_UDISE:' + s.schoolName);
     const sm = schoolsMap[targetUdise];
-    const customFields = sm && sm.customFields ? sm.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
+    const customFields = sm && sm.customFields && sm.customFields.length > 0 ? sm.customFields : DEFAULT_PRIVATE_FIELDS;
     
     document.getElementById('editGroupFather').classList.toggle('hidden', !customFields.includes('father'));
     document.getElementById('editGroupMother').classList.toggle('hidden', !customFields.includes('mother'));
@@ -1961,7 +1998,7 @@ document.getElementById('previewEditBtn').onclick = async () => {
     const blob = await drawCard(tempStudent);
 
     const cvs = document.createElement('canvas'); cvs.width = CARD_W; cvs.height = CARD_H; const pctx = cvs.getContext('2d');
-    const img = new Image(); img.src = URL.createObjectURL(blob); await new Promise(r => img.onload = r); pctx.drawImage(img, 0, 0);
+    const img = await blobToImage(blob); pctx.drawImage(img, 0, 0);
     
     pctx.save(); pctx.translate(CARD_W/2, CARD_H/2); pctx.rotate(-Math.PI / 4); pctx.font = 'bold 70px Arial'; pctx.textAlign = 'center'; pctx.textBaseline = 'middle';
     const diag = Math.sqrt(CARD_W*CARD_W + CARD_H*CARD_H);
@@ -1996,7 +2033,7 @@ window.openLayoutEditor = function() {
     const container = document.getElementById('layoutFieldsContainer');
     container.innerHTML = '';
     
-    const fields = s.customFields && s.customFields.length > 0 ? s.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
+    const fields = s.customFields && s.customFields.length > 0 ? s.customFields : DEFAULT_PRIVATE_FIELDS;
     let defaultY = 560;
     
     fields.forEach(f => {
@@ -2092,7 +2129,7 @@ window.updateLivePreview = async function() {
         }
     };
     
-    const fields = s.customFields && s.customFields.length > 0 ? s.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
+    const fields = s.customFields && s.customFields.length > 0 ? s.customFields : DEFAULT_PRIVATE_FIELDS;
     fields.forEach(f => {
         layout[f] = {
             x: document.getElementById(`le_${f}_x`).value,
@@ -2123,8 +2160,7 @@ window.updateLivePreview = async function() {
     const plCtx = plCanvas.getContext('2d');
     plCanvas.width = CARD_W; plCanvas.height = CARD_H;
     
-    const img = new Image(); img.src = URL.createObjectURL(blob);
-    await new Promise(r => img.onload = r);
+    const img = await blobToImage(blob);
     plCtx.drawImage(img, 0, 0);
 }
 
@@ -2177,11 +2213,12 @@ function handleCanvasPointerDown(e) {
     const s = schoolsMap[activeUdise];
     if(!s) return;
     
-    const fields = s.customFields && s.customFields.length > 0 ? s.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
+    const fields = s.customFields && s.customFields.length > 0 ? s.customFields : DEFAULT_PRIVATE_FIELDS;
     for (let i = fields.length - 1; i >= 0; i--) {
         const f = fields[i];
         const xInput = document.getElementById(`le_${f}_x`);
-        if(!xInput) continue;
+        const showInput = document.getElementById(`le_${f}_show`);
+        if(!xInput || (showInput && !showInput.checked)) continue;
         
         const x = parseInt(xInput.value) || 0;
         const y = parseInt(document.getElementById(`le_${f}_y`).value) || 0;
@@ -2208,7 +2245,8 @@ function handleCanvasPointerDown(e) {
     }
     
     const pxInput = document.getElementById('le_photo_x');
-    if (pxInput) {
+    const photoShowInput = document.getElementById('le_photo_show');
+    if (pxInput && (!photoShowInput || photoShowInput.checked)) {
         const px = parseInt(pxInput.value) || 0;
         const py = parseInt(document.getElementById('le_photo_y').value) || 0;
         const pw = parseInt(document.getElementById('le_photo_w').value) || 238;

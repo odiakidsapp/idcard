@@ -686,7 +686,7 @@
                     if (keys.length === 1) {
                         const g = groups[keys[0]];
                         g.schoolType = sData.schoolType || 'govt';
-                        g.customFields = sData.customFields || ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
+                        g.customFields = (sData.customFields && sData.customFields.length > 0) ? sData.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
                         performRestore(g.docs, g.name, udise, g.source, sData);
                     } else {
                         document.getElementById('authSection').classList.add('hidden');
@@ -726,7 +726,7 @@
                         udiseUser: sData.udiseUser || udise,
                         udisePass: sData.udisePass || '',
                         schoolType: sData.schoolType || 'govt',
-                        customFields: sData.customFields || ['name', 'class', 'roll', 'dob', 'blood', 'phone']
+                        customFields: (sData.customFields && sData.customFields.length > 0) ? sData.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone']
                     };
                     
                     const tx = db.transaction(['schools'], 'readwrite');
@@ -812,7 +812,7 @@
                     udiseUser: udise,
                     udisePass: '',
                     schoolType: schoolObj.schoolType || 'govt',
-                    customFields: schoolObj.customFields || ['name', 'class', 'roll', 'dob', 'blood', 'phone']
+                    customFields: (schoolObj.customFields && schoolObj.customFields.length > 0) ? schoolObj.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone']
                 };
                 
                 const tx = db.transaction(['schools'], 'readwrite');
@@ -1198,7 +1198,6 @@
                             const sTx = db.transaction(['schools'], 'readwrite');
                             sTx.objectStore('schools').put(currentSchoolData);
                             
-                            // FIX: Update Firebase so unsubscribeSchool doesn't revert importStatus back to 'pending'
                             if (navigator.onLine) {
                                 firestore.collection('schools').doc(currentSchoolData.udise).set({
                                     importStatus: 'manual',
@@ -1231,9 +1230,16 @@
                             currentSchoolData.district = adminData.district;
                             needsUpdate = true;
                         }
+                        if (adminData.schoolType && adminData.schoolType !== currentSchoolData.schoolType) {
+                            currentSchoolData.schoolType = adminData.schoolType;
+                            needsUpdate = true;
+                        }
+                        if (Array.isArray(adminData.customFields) && adminData.customFields.length > 0 && JSON.stringify(adminData.customFields) !== JSON.stringify(currentSchoolData.customFields || [])) {
+                            currentSchoolData.customFields = adminData.customFields;
+                            needsUpdate = true;
+                        }
 
                         // LISTEN FOR WRONG PASSWORD STATUS CHANGE FROM ADMIN
-                        // Guard against reverting to 'pending' if Excel batch is already loaded locally
                         if (adminData.importStatus && adminData.importStatus !== currentSchoolData.importStatus) {
                             if (!(adminData.importStatus === 'pending' && currentSchoolData.source === 'excel')) {
                                 currentSchoolData.importStatus = adminData.importStatus;
@@ -1564,7 +1570,7 @@
                 udiseUser: sData.udiseUser || udise,
                 udisePass: sData.udisePass || '',
                 schoolType: sData.schoolType || 'govt',
-                customFields: sData.customFields || ['name', 'class', 'roll', 'dob', 'blood', 'phone']
+                customFields: (sData.customFields && sData.customFields.length > 0) ? sData.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone']
             };
 
             const tx = db.transaction(['schools', 'students'], 'readwrite');
@@ -1596,7 +1602,9 @@
         }
 
         function applyCustomFields() {
-            const fields = currentSchoolData.customFields || ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
+            const fields = (currentSchoolData.customFields && currentSchoolData.customFields.length > 0)
+                ? currentSchoolData.customFields
+                : ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
             const allWrappers = ['name', 'class', 'roll', 'dob', 'blood', 'phone', 'father', 'mother', 'address'];
             allWrappers.forEach(f => {
                 const wrap = document.getElementById('wrap-' + f);
@@ -2068,7 +2076,7 @@
                 dobInput.value = s.dob || ''; 
             }
             
-            document.getElementById('sBlood').value = s.bloodGroup || '';
+            document.getElementById('sBlood').value = s.bloodGroup || s.blood || '';
             if (s.photoBase64) setPreviewImage(s.photoBase64);
             else window.removePhoto();
             
