@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Teacher ID Card Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=Montserrat:wght@500;600;700;800&family=Oswald:wght@500;600;700&family=Poppins:wght@500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .loader {
+            border: 3px solid #e5e7eb;
+            border-radius: 50%;
+            border-top: 3px solid #2563eb;
+            width: 24px;
+            height: 24px;
+            animation: spin 0.9s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .admin-cropper-circle .cropper-view-box,
+        .admin-cropper-circle .cropper-face { border-radius: 50%; }
+        .cropper-view-box { outline: 2px solid #3b82f6; }
+    </style>
+</head>
+<body class="text-gray-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Navbar -->
+    <nav class="bg-blue-600 text-white shadow-md z-10 flex-shrink-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"></path></svg>
+                    <div>
+                        <span class="font-bold text-lg sm:text-xl tracking-tight block leading-none">ID Card Admin Portal</span>
+                        <span class="text-[11px] text-blue-100 hidden sm:block">School-wise Generator, Editor &amp; Template Studio</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <span id="sig-status-badge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/70 text-blue-50">
+                        <span class="w-2 h-2 rounded-full bg-amber-300"></span>
+                        No Signature
+                    </span>
+                    <button onclick="openDesignerModal()" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                        Card Designer
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed top-20 right-5 z-[90] flex flex-col gap-2 max-w-sm"></div>
+
+    <!-- Main Scroll Area -->
+    <div class="flex-1 overflow-y-auto w-full relative">
+        <main class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 pb-20">
+
+            <!-- Header & Global Action Bar -->
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-5 gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">Admin Dashboard</h1>
+                    <p class="text-gray-500 text-sm">Edit records, crop photos, customize templates &amp; generate school-wise ID card ZIPs.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openEditTeacherModal(null, null)" class="bg-blue-600 text-white px-3.5 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1.5 shadow-sm text-sm font-medium">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                        Add Teacher
+                    </button>
+                    <button onclick="openDesignerModal()" class="bg-indigo-600 text-white px-3.5 py-2 rounded-lg hover:bg-indigo-700 transition-colors flex items-center gap-1.5 shadow-sm text-sm font-medium">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        Template &amp; Coordinates
+                    </button>
+                    <button onclick="downloadAllSchoolsIDs()" class="bg-emerald-600 text-white px-3.5 py-2 rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-1.5 shadow-sm text-sm font-medium">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        All Schools ZIP
+                    </button>
+                    <button onclick="exportAllCSV()" class="bg-white border border-gray-300 text-gray-700 px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-1.5 shadow-sm text-sm font-medium" title="Download all records as CSV">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        CSV
+                    </button>
+                    <button onclick="loadDashboardData()" class="bg-white border border-gray-300 text-gray-700 px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-1.5 shadow-sm text-sm font-medium">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        Refresh
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats Strip -->
+            <div class="grid grid-cols-3 gap-3 mb-5">
+                <div class="bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-xs">
+                    <div class="text-xs text-gray-500 font-medium">Total Schools</div>
+                    <div id="stat-schools" class="text-xl font-bold text-gray-900">0</div>
+                </div>
+                <div class="bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-xs">
+                    <div class="text-xs text-gray-500 font-medium">Total Teachers</div>
+                    <div id="stat-teachers" class="text-xl font-bold text-blue-600">0</div>
+                </div>
+                <div class="bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-xs">
+                    <div class="text-xs text-gray-500 font-medium">Missing Photos</div>
+                    <div id="stat-missing-photos" class="text-xl font-bold text-amber-600">0</div>
+                </div>
+            </div>
+
+            <!-- Main Card Container -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200/80 min-h-[400px] relative">
+
+                <!-- Loader Overlay -->
+                <div id="admin-loader" class="absolute inset-0 bg-white/80 z-10 flex items-center justify-center rounded-xl hidden">
+                    <div class="flex flex-col items-center gap-3">
+                        <div class="loader !w-8 !h-8"></div>
+                        <p class="text-gray-600 font-medium text-sm">Loading records...</p>
+                    </div>
+                </div>
+
+                <!-- View 1: School Cards Grid -->
+                <div id="school-list-view" class="p-6 block">
+                    <div class="flex flex-col sm:flex-row gap-3 mb-5 items-stretch sm:items-center justify-between">
+                        <div class="relative flex-1 max-w-md">
+                            <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                            <input id="school-search-input" type="text" oninput="renderSchoolsGrid()" placeholder="Search school name, UDISE, block, or district..." class="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <span id="school-filter-count" class="text-xs text-gray-500 font-medium"></span>
+                    </div>
+
+                    <div id="empty-state" class="w-full text-center py-14 text-gray-500 hidden">
+                        No school records found yet.
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="schoolsGrid"></div>
+                </div>
+
+                <!-- View 2: School Teacher Detail View -->
+                <div id="teacher-list-view" class="hidden flex-col h-full">
+                    <div class="bg-gray-50 px-6 py-4 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <button onclick="closeSchoolDetails()" class="p-2 rounded-full hover:bg-gray-200 transition-colors text-gray-600" title="Back to Schools">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                            </button>
+                            <div>
+                                <h2 class="text-lg font-bold text-gray-800" id="detail-school-name">School Name</h2>
+                                <p class="text-xs sm:text-sm text-gray-500" id="detail-school-meta">UDISE • Block • District</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="openEditSchoolModal()" class="bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-100 text-xs font-medium">Edit School</button>
+                            <button onclick="toggleHeaderSplitEditor()" class="bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-100 text-xs font-medium">Header Lines</button>
+                            <button onclick="openAddTeacherInActiveSchool()" class="bg-blue-50 border border-blue-200 text-blue-700 px-3 py-1.5 rounded-lg hover:bg-blue-600 hover:text-white text-xs font-semibold transition">+ Add Teacher</button>
+                            <button onclick="downloadActiveSchoolA4()" class="bg-purple-600 text-white px-3 py-1.5 rounded-lg hover:bg-purple-700 text-xs font-medium flex items-center gap-1" title="9 ID cards per A4 300-DPI print sheet with crop marks">
+                                A4 Print Sheets
+                            </button>
+                            <button onclick="exportActiveSchoolCSV()" class="bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-100 text-xs font-medium">CSV</button>
+                            <button onclick="downloadActiveSchoolIDs()" class="bg-blue-600 text-white px-3.5 py-1.5 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1.5 shadow-sm text-xs font-semibold">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                School IDs ZIP
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Optional School Header Line1 / Line2 Override Bar -->
+                    <div id="school-split-editor" class="hidden bg-blue-50/70 border-b border-blue-100 px-6 py-3">
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+                            <div class="flex-1">
+                                <label class="block text-xs font-semibold text-blue-900 mb-1">Card Line 1 (Navy Blue)</label>
+                                <input id="split-line1-input" type="text" class="w-full px-3 py-1.5 text-sm border border-blue-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div class="flex-1">
+                                <label class="block text-xs font-semibold text-red-700 mb-1">Card Line 2 (Bold Red — Village/Place)</label>
+                                <input id="split-line2-input" type="text" class="w-full px-3 py-1.5 text-sm border border-blue-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="saveSchoolSplitOverride()" class="bg-blue-600 text-white px-3.5 py-1.5 rounded-lg text-sm font-medium hover:bg-blue-700">Apply</button>
+                                <button onclick="resetSchoolSplitOverride()" class="bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg text-sm hover:bg-gray-50">Auto</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Teacher Filter Bar -->
+                    <div class="px-6 pt-4 flex items-center justify-between gap-3">
+                        <input id="teacher-search-input" type="text" oninput="renderTeacherTable()" placeholder="Filter teachers by name, code, designation, mobile, or blood group..." class="w-full max-w-md px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <span id="teacher-filter-count" class="text-xs text-gray-500 font-medium whitespace-nowrap"></span>
+                    </div>
+
+                    <div class="p-6 pt-4 overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-gray-200 text-xs text-gray-500 uppercase tracking-wider">
+                                    <th class="pb-3 font-semibold">Photo</th>
+                                    <th class="pb-3 font-semibold">Name &amp; Code</th>
+                                    <th class="pb-3 font-semibold">Designation</th>
+                                    <th class="pb-3 font-semibold">Blood Grp</th>
+                                    <th class="pb-3 font-semibold">Contact</th>
+                                    <th class="pb-3 font-semibold">Qualification</th>
+                                    <th class="pb-3 font-semibold text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="teacherTableBody" class="text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 1: EDIT / ADD TEACHER + PHOTO PICKER & CROPPER + FRAMING
+    ========================================================================== -->
+    <div id="edit-teacher-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeEditTeacherModal()">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full overflow-hidden flex flex-col max-h-[94vh]">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+                <div>
+                    <h3 id="edit-teacher-modal-title" class="font-bold text-gray-800 text-lg">Edit Teacher Details</h3>
+                    <p class="text-xs text-gray-500">Edit any field, choose/crop a photo, fine-tune photo framing, and save directly to Firestore.</p>
+                </div>
+                <button onclick="closeEditTeacherModal()" class="p-1.5 rounded-lg hover:bg-gray-200 text-gray-500">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <form id="admin-edit-teacher-form" onsubmit="saveTeacherEdits(event)" class="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Left: Data Fields & Photo Controls -->
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Teacher Full Name *</label>
+                            <input id="et-name" type="text" required oninput="refreshEditMiniPreview()" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Designation *</label>
+                            <input id="et-designation" type="text" required oninput="refreshEditMiniPreview()" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Qualification</label>
+                            <input id="et-qualification" type="text" oninput="refreshEditMiniPreview()" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Mobile Number</label>
+                            <input id="et-mobile" type="text" oninput="refreshEditMiniPreview()" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Teacher Code</label>
+                            <input id="et-code" type="text" oninput="refreshEditMiniPreview()" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Blood Group</label>
+                            <select id="et-blood" onchange="refreshEditMiniPreview()" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                <option value="">N/A</option>
+                                <option value="A+">A+</option><option value="A-">A-</option>
+                                <option value="B+">B+</option><option value="B-">B-</option>
+                                <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                                <option value="O+">O+</option><option value="O-">O-</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- School Details Section -->
+                    <div class="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+                        <div class="text-xs font-bold text-gray-700 uppercase tracking-wide">School Info</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">UDISE Code *</label>
+                                <input id="et-udise" type="text" required oninput="refreshEditMiniPreview()" class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">School Name *</label>
+                                <input id="et-school" type="text" required oninput="refreshEditMiniPreview()" class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Block</label>
+                                <input id="et-block" type="text" oninput="refreshEditMiniPreview()" class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">District</label>
+                                <input id="et-district" type="text" oninput="refreshEditMiniPreview()" class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">PIN</label>
+                                <input id="et-pin" type="text" oninput="refreshEditMiniPreview()" class="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Photo Choose, Crop & Per-Teacher Framing -->
+                    <div class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-blue-900 uppercase tracking-wide">Teacher Photo &amp; Crop</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                <input id="et-photo-file" type="file" accept="image/*" class="hidden" onchange="openAdminPhotoCropperFromFile(event)">
+                                <button type="button" onclick="document.getElementById('et-photo-file').click()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700">Choose &amp; Crop Photo</button>
+                                <button type="button" onclick="recropCurrentTeacherPhoto()" class="px-2.5 py-1.5 rounded-lg bg-white border border-blue-300 text-blue-700 text-xs font-semibold hover:bg-blue-50">Re-Crop Current</button>
+                                <button type="button" onclick="clearEditedTeacherPhoto()" class="px-2.5 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50">Clear Photo</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <div class="flex justify-between text-[11px] font-semibold text-gray-600 mb-0.5">
+                                    <span>Photo Zoom</span><span id="et-zoom-val" class="font-mono text-blue-700">1.00x</span>
+                                </div>
+                                <input id="et-photo-zoom" type="range" min="0.7" max="2.2" step="0.02" value="1" oninput="refreshEditMiniPreview()" class="w-full accent-blue-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[11px] font-semibold text-gray-600 mb-0.5">
+                                    <span>Pan Left/Right</span><span id="et-panx-val" class="font-mono text-blue-700">0</span>
+                                </div>
+                                <input id="et-photo-panx" type="range" min="-100" max="100" step="1" value="0" oninput="refreshEditMiniPreview()" class="w-full accent-blue-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[11px] font-semibold text-gray-600 mb-0.5">
+                                    <span>Pan Up/Down</span><span id="et-pany-val" class="font-mono text-blue-700">0</span>
+                                </div>
+                                <input id="et-photo-pany" type="range" min="-100" max="100" step="1" value="0" oninput="refreshEditMiniPreview()" class="w-full accent-blue-600">
+                            </div>
+                        </div>
+                        <p id="et-photo-status" class="text-[11px] text-gray-600"></p>
+                    </div>
+                </div>
+
+                <!-- Right: Live Mini ID Card Preview -->
+                <div class="lg:col-span-5 flex flex-col items-center justify-start bg-gray-100 rounded-xl p-4 border border-gray-200">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">Live Card Preview</span>
+                    <div id="edit-mini-preview-host" class="shadow-lg rounded-lg overflow-hidden bg-white"></div>
+                </div>
+
+                <!-- Footer Save Actions (Full Span) -->
+                <div class="lg:col-span-12 pt-3 border-t border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                    <label class="inline-flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
+                        <input id="et-sync-firebase" type="checkbox" checked class="rounded border-gray-300 text-blue-600">
+                        Save changes to Firebase Firestore &amp; Storage (uncheck for local session only)
+                    </label>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeEditTeacherModal()" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
+                        <button type="submit" id="et-save-btn" class="px-5 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700 flex items-center gap-2">
+                            Save Teacher
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 2: ADMIN INTERACTIVE PHOTO CROPPER (Cropper.js)
+    ========================================================================== -->
+    <div id="admin-cropper-modal" class="fixed inset-0 z-[70] bg-black/90 hidden flex-col backdrop-blur-sm">
+        <div class="px-5 py-3.5 bg-gray-900 border-b border-gray-800 flex items-center justify-between text-white">
+            <h3 class="font-semibold text-base">Crop Teacher Photo</h3>
+            <button type="button" onclick="closeAdminPhotoCropper()" class="p-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+        <div id="admin-cropper-wrap" class="flex-1 relative bg-black overflow-hidden admin-cropper-circle" style="max-height: calc(100vh - 150px);">
+            <img id="admin-cropper-img" src="" alt="Crop target" style="display:block; max-width:100%;">
+        </div>
+        <div class="p-3.5 bg-gray-900 border-t border-gray-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="adminCropperCmd('rotate', -90)" class="px-3 py-1.5 rounded bg-gray-800 hover:bg-gray-700 text-white text-xs font-medium">Rotate Left</button>
+                <button type="button" onclick="adminCropperCmd('rotate', 90)" class="px-3 py-1.5 rounded bg-gray-800 hover:bg-gray-700 text-white text-xs font-medium">Rotate Right</button>
+                <button type="button" onclick="adminCropperCmd('zoom', 0.15)" class="px-3 py-1.5 rounded bg-gray-800 hover:bg-gray-700 text-white text-xs font-medium">Zoom +</button>
+                <button type="button" onclick="adminCropperCmd('zoom', -0.15)" class="px-3 py-1.5 rounded bg-gray-800 hover:bg-gray-700 text-white text-xs font-medium">Zoom -</button>
+                <button type="button" onclick="adminCropperCmd('flipX')" class="px-3 py-1.5 rounded bg-gray-800 hover:bg-gray-700 text-white text-xs font-medium">Flip H</button>
+                <button type="button" onclick="adminCropperCmd('toggleRatio')" id="admin-crop-ratio-btn" class="px-3 py-1.5 rounded bg-gray-700 hover:bg-gray-600 text-blue-300 text-xs font-medium">Shape: Circle 1:1</button>
+                <button type="button" onclick="adminCropperCmd('reset')" class="px-3 py-1.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium">Reset</button>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="closeAdminPhotoCropper()" class="px-4 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 text-white text-sm font-medium">Cancel</button>
+                <button type="button" onclick="applyAdminPhotoCrop()" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Apply Cropped Photo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 3: EDIT SCHOOL INFO MODAL
+    ========================================================================== -->
+    <div id="edit-school-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4" onclick="if(event.target===this) closeEditSchoolModal()">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+                <h3 class="font-bold text-gray-800 text-base">Edit School Details</h3>
+                <button onclick="closeEditSchoolModal()" class="p-1.5 rounded-lg hover:bg-gray-200 text-gray-500">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form onsubmit="saveSchoolEdits(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">UDISE Code (Read-only)</label>
+                    <input id="es-udise" type="text" readonly class="w-full px-3 py-2 text-sm bg-gray-100 border border-gray-300 rounded-lg font-mono text-gray-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">School Name *</label>
+                    <input id="es-name" type="text" required class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Block</label>
+                        <input id="es-block" type="text" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">District</label>
+                        <input id="es-district" type="text" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">PIN</label>
+                        <input id="es-pin" type="text" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeEditSchoolModal()" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm">Cancel</button>
+                    <button type="submit" id="es-save-btn" class="px-5 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">Save &amp; Sync All Teachers</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 4: CARD DESIGNER & FULL COORDINATE / FONT / COLOR STUDIO
+    ========================================================================== -->
+    <div id="designer-modal" class="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs hidden items-center justify-center p-2 sm:p-4" onclick="if(event.target===this) closeDesignerModal()">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-6xl w-full overflow-hidden flex flex-col max-h-[95vh]">
+            <!-- Studio Header -->
+            <div class="px-5 py-3.5 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 bg-gray-50">
+                <div>
+                    <h3 class="font-bold text-gray-900 text-base sm:text-lg">Template, Coordinates &amp; Style Studio</h3>
+                    <p class="text-xs text-gray-500">Click or drag any field directly on the card preview, or fine-tune exact X/Y, Photo Crop, Font Size, Bold &amp; Color below.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <input id="preset-import-input" type="file" accept=".json,application/json" class="hidden" onchange="handleImportPreset(event)">
+                    <button type="button" onclick="document.getElementById('preset-import-input').click()" class="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 text-xs font-medium">Import Preset</button>
+                    <button type="button" onclick="handleExportPreset()" class="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 text-xs font-medium">Export Preset</button>
+                    <button type="button" onclick="handleResetDesignerDefaults()" class="px-2.5 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 text-xs font-medium">Reset Defaults</button>
+                    <button type="button" onclick="closeDesignerModal()" class="p-1.5 rounded-lg hover:bg-gray-200 text-gray-500 ml-1">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Studio Body -->
+            <div class="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
+                <!-- Left Panel: Controls (7 cols) -->
+                <div class="lg:col-span-7 p-5 space-y-4 border-b lg:border-b-0 lg:border-r border-gray-200 overflow-y-auto">
+                    <!-- Template & Export Options Bar -->
+                    <div class="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-gray-700 uppercase">Blank Template &amp; Export</span>
+                            <div class="flex items-center gap-2">
+                                <span id="studio-template-dims" class="text-[11px] font-mono bg-gray-200 text-gray-700 px-2 py-0.5 rounded">638 × 1011 px</span>
+                                <button type="button" onclick="resetBlankTemplate()" class="text-xs text-blue-600 hover:underline font-medium">Restore Odisha Template</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-600 mb-1">Upload New Blank Template</label>
+                                <input id="template-file-input" type="file" accept="image/*" onchange="handleTemplateUpload(event)" class="block w-full text-xs text-gray-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-gray-800 file:text-white hover:file:bg-gray-900 cursor-pointer">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-600 mb-1">Output Format</label>
+                                <select id="setting-format" onchange="updateExportSettings()" class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white">
+                                    <option value="png">PNG (Lossless)</option>
+                                    <option value="jpeg">JPG (Compact ZIP)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-600 mb-1">Print Resolution</label>
+                                <select id="setting-scale" onchange="updateExportSettings()" class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white">
+                                    <option value="2">600 DPI (2× Crisp)</option>
+                                    <option value="1">300 DPI (1× Native)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Element Selector Tabs -->
+                    <div>
+                        <div class="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">Select Field to Adjust (or click directly on card preview)</div>
+                        <div id="studio-element-tabs" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <!-- Active Element Inspector -->
+                    <div id="studio-inspector" class="p-4 rounded-xl bg-gray-50 border border-gray-200"></div>
+                </div>
+
+                <!-- Right Panel: Live Interactive Drag Canvas (5 cols) -->
+                <div class="lg:col-span-5 p-5 bg-slate-100 flex flex-col items-center justify-start gap-3">
+                    <div class="w-full flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Interactive Preview</span>
+                        <select id="studio-sample-select" onchange="CardStudio.renderPreviewNow()" class="text-xs px-2.5 py-1 border border-slate-300 rounded-lg bg-white max-w-[200px]">
+                            <option value="__sample__">Sample (MADAN RAUTA)</option>
+                        </select>
+                    </div>
+                    <p class="text-[11px] text-slate-500 text-center">Tip: Click &amp; drag any text or the photo frame directly on the card to reposition it.</p>
+                    <div id="studio-preview-host" class="shadow-xl rounded-lg overflow-hidden bg-white select-none"></div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 border-t border-gray-200 flex items-center justify-between bg-gray-50">
+                <span class="text-xs text-gray-500">All layout changes auto-save in your browser for future sessions.</span>
+                <button type="button" onclick="closeDesignerModal()" class="px-5 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 5: SINGLE ID CARD PREVIEW
+    ========================================================================== -->
+    <div id="preview-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4" onclick="if(event.target===this) closePreviewModal()">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-gray-800 text-base" id="preview-modal-title">ID Card Preview</h3>
+                    <p class="text-xs text-gray-500" id="preview-modal-subtitle"></p>
+                </div>
+                <button onclick="closePreviewModal()" class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-4 bg-gray-100 flex items-center justify-center overflow-auto flex-1">
+                <div id="preview-canvas-host" class="shadow-xl rounded-lg overflow-hidden bg-white"></div>
+            </div>
+            <div id="preview-warning" class="hidden px-5 py-2 bg-amber-50 border-t border-amber-200 text-xs text-amber-800"></div>
+            <div class="px-5 py-3.5 border-t border-gray-100 flex items-center justify-between gap-2 bg-white">
+                <button id="preview-edit-btn" class="px-3.5 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50">Edit / Crop</button>
+                <div class="flex gap-2">
+                    <button onclick="closePreviewModal()" class="px-3.5 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50">Close</button>
+                    <button id="preview-download-btn" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        Download
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 6: ZIP GENERATION PROGRESS
+    ========================================================================== -->
+    <div id="progress-modal" class="fixed inset-0 z-[80] bg-black/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="loader flex-shrink-0"></div>
+                <div>
+                    <h3 class="font-bold text-gray-800 text-base">Generating ID Cards</h3>
+                    <p id="progress-school-label" class="text-xs text-gray-500 truncate max-w-[290px]">Preparing...</p>
+                </div>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden">
+                <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-gray-600">
+                <span id="progress-teacher-label" class="truncate max-w-[240px]">Starting...</span>
+                <span id="progress-count-label" class="font-semibold">0 / 0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts (Bundled inline into teachersadmin.html) -->
+    <script src="template-data.js"></script>
+    <script src="id-card-generator.js"></script>
+    <script src="admin-studio.js"></script>
+
+    <!-- Firebase & Dashboard Application Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, collection, getDocs, query, writeBatch, doc, addDoc, updateDoc, deleteDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyC76wT0RbwuLGbhp0mU7kje25g-xxydLqU",
+            authDomain: "idcard-60586.firebaseapp.com",
+            projectId: "idcard-60586",
+            storageBucket: "idcard-60586.firebasestorage.app",
+            messagingSenderId: "331979663377",
+            appId: "1:331979663377:web:026e537a7fcaca813129b0",
+            measurementId: "G-PXVV87C78S"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const storage = getStorage(app);
+
+        let dashboardData = {};
+        let activeUdiseCode = null;
+        let lastSignatureFile = null;
+
+        // Edit Teacher & Photo Cropper State
+        let editCtx = null; // { udiseCode, teacherId, existingPhotoUrl, croppedBlob, croppedDataUrl, photoRemoved }
+        let adminCropper = null;
+        let adminCropFlipX = 1;
+        let adminCropIsCircle = true;
+
+        const SAMPLE_PREVIEW_TEACHER = {
+            udiseCode: '21290703801',
+            schoolName: 'GOVT UPPER PRIMARY SCHOOL BHURSI',
+            block: 'KOTPAD',
+            district: 'KORAPUT',
+            pin: '764058',
+            teacherName: 'MADAN RAUTA',
+            designation: 'ASSISTANT TEACHER',
+            qualification: 'B.A,D.El.Ed',
+            mobileNo: '9938020325',
+            teacherCode: 'CM1200163362',
+            bloodGroup: 'B+',
+            photoUrl: ''
+        };
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function normalizeBloodGroup(val) {
+            const clean = String(val || '').toUpperCase().replace(/\s+/g, '');
+            const allowed = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+            return allowed.includes(clean) ? clean : '';
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-green-600' : type === 'warning' ? 'bg-amber-600' : 'bg-red-600';
+            const icon = type === 'success'
+                ? `<svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>`
+                : type === 'warning'
+                ? `<svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"></path></svg>`
+                : `<svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>`;
+
+            toast.className = `flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-white ${bgColor} transform transition-all duration-300 translate-x-full opacity-0`;
+            toast.innerHTML = `${icon}<span class="font-medium text-sm leading-snug">${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-x-full', 'opacity-0'));
+
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, type === 'warning' ? 5500 : 3500);
+        }
+
+        function showProgressModal(info) {
+            const modal = document.getElementById('progress-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            const pct = info.total > 0 ? Math.round((info.current / info.total) * 100) : 0;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+            document.getElementById('progress-school-label').textContent = info.schoolName || 'Working...';
+            document.getElementById('progress-teacher-label').textContent = info.phase === 'zipping'
+                ? 'Compressing ZIP archive...'
+                : `Rendering: ${info.teacherName}`;
+            document.getElementById('progress-count-label').textContent = `${info.current} / ${info.total}`;
+        }
+
+        function hideProgressModal() {
+            const modal = document.getElementById('progress-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function updateSigStatusBadge() {
+            const badge = document.getElementById('sig-status-badge');
+            if (!badge) return;
+            if (window.IDCardGenerator.state.signatureImage) {
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-300"></span> Signature Active`;
+            } else {
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-300"></span> No Signature`;
+            }
+        }
+
+        function updateStatsBar() {
+            const schools = Object.values(dashboardData);
+            let totalTeachers = 0;
+            let missingPhotos = 0;
+            schools.forEach(s => {
+                totalTeachers += s.teachers.length;
+                s.teachers.forEach(t => {
+                    if (!t.photoUrl && !t._localPhotoDataUrl) missingPhotos++;
+                });
+            });
+            document.getElementById('stat-schools').textContent = schools.length;
+            document.getElementById('stat-teachers').textContent = totalTeachers;
+            document.getElementById('stat-missing-photos').textContent = missingPhotos;
+        }
+
+        function populateStudioSampleDropdown() {
+            const sel = document.getElementById('studio-sample-select');
+            if (!sel) return;
+            const prev = sel.value;
+            let html = `<option value="__sample__">Sample (MADAN RAUTA)</option>`;
+            Object.values(dashboardData).forEach(s => {
+                s.teachers.slice(0, 10).forEach((t, idx) => {
+                    const val = `${s.udiseCode}::${idx}`;
+                    html += `<option value="${escapeHtml(val)}">${escapeHtml(t.teacherName)} (${escapeHtml(s.schoolName).slice(0, 22)})</option>`;
+                });
+            });
+            sel.innerHTML = html;
+            if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+        }
+
+        function getSelectedStudioSample() {
+            const sel = document.getElementById('studio-sample-select');
+            const val = sel ? sel.value : '__sample__';
+            if (val && val !== '__sample__' && val.includes('::')) {
+                const [udise, idxStr] = val.split('::');
+                const school = dashboardData[udise];
+                const teacher = school && school.teachers[Number(idxStr)];
+                if (teacher) return { teacher, school };
+            }
+            return { teacher: SAMPLE_PREVIEW_TEACHER, school: null };
+        }
+
+        /* =========================================
+           RAW PHOTO DOWNLOAD
+        ========================================= */
+        async function downloadTeacherPhoto(url, teacherName, teacherCode) {
+            if (!url) {
+                showToast("No photo available to download.", "error");
+                return;
+            }
+            const fileName = `${(teacherName || 'teacher').replace(/[^a-z0-9]/gi, '_').toLowerCase()}_${teacherCode || 'photo'}.jpg`;
+            try {
+                showToast("Downloading photo...", "success");
+                const response = await fetch(url, { mode: 'cors' });
+                const blob = await response.blob();
+                const blobUrl = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = fileName;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(blobUrl);
+            } catch (_) {
+                const link = document.createElement('a');
+                link.href = url;
+                link.target = '_blank';
+                link.download = fileName;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+
+        /* =========================================
+           ID CARD GENERATION & EXPORTS (ZIP / A4 / CSV)
+        ========================================= */
+        async function downloadSchoolIDs(udiseCode, event) {
+            if (event) event.stopPropagation();
+            const school = dashboardData[udiseCode];
+            if (!school || !school.teachers.length) {
+                showToast("No teachers found for this school.", "error");
+                return;
+            }
+            try {
+                const res = await window.IDCardGenerator.downloadSchoolZip(school, showProgressModal);
+                hideProgressModal();
+                if (res.corsSkippedCount > 0) {
+                    showToast(`Downloaded ${res.count} IDs (${res.corsSkippedCount} photos skipped due to Firebase Storage CORS).`, "warning");
+                } else {
+                    showToast(`Downloaded ${res.count} ID cards in ${res.zipFilename}`);
+                }
+            } catch (err) {
+                hideProgressModal();
+                showToast(err.message || "Failed to generate school ZIP.", "error");
+            }
+        }
+
+        async function downloadActiveSchoolIDs() {
+            if (activeUdiseCode) await downloadSchoolIDs(activeUdiseCode);
+        }
+
+        async function downloadSchoolA4(udiseCode, event) {
+            if (event) event.stopPropagation();
+            const school = dashboardData[udiseCode];
+            if (!school || !school.teachers.length) {
+                showToast("No teachers found for this school.", "error");
+                return;
+            }
+            try {
+                const res = await window.IDCardGenerator.downloadSchoolA4SheetsZip(school, showProgressModal);
+                hideProgressModal();
+                showToast(`Downloaded ${res.pages} A4 sheet(s) (${res.count} ID cards)!`);
+            } catch (err) {
+                hideProgressModal();
+                showToast(err.message || "Failed to generate A4 sheets.", "error");
+            }
+        }
+
+        async function downloadActiveSchoolA4() {
+            if (activeUdiseCode) await downloadSchoolA4(activeUdiseCode);
+        }
+
+        async function downloadAllSchoolsIDs() {
+            if (Object.keys(dashboardData).length === 0) {
+                showToast("No schools loaded yet.", "error");
+                return;
+            }
+            try {
+                const res = await window.IDCardGenerator.downloadAllSchoolsZip(dashboardData, showProgressModal);
+                hideProgressModal();
+                if (res.corsSkippedCount > 0) {
+                    showToast(`Downloaded ${res.count} IDs across ${res.schoolsCount} schools (${res.corsSkippedCount} photos skipped due to CORS).`, "warning");
+                } else {
+                    showToast(`Downloaded ${res.count} ID cards across ${res.schoolsCount} schools!`);
+                }
+            } catch (err) {
+                hideProgressModal();
+                showToast(err.message || "Failed to generate master ZIP.", "error");
+            }
+        }
+
+        function exportAllCSV() {
+            const list = Object.values(dashboardData);
+            if (!list.length) return showToast("No data to export.", "error");
+            window.IDCardGenerator.exportTeachersCSV(list, `All_Schools_Teachers_${new Date().toISOString().slice(0,10)}.csv`);
+            showToast("CSV exported.");
+        }
+
+        function exportActiveSchoolCSV() {
+            const school = activeUdiseCode && dashboardData[activeUdiseCode];
+            if (!school) return;
+            window.IDCardGenerator.exportTeachersCSV([school], `${school.udiseCode}_Teachers.csv`);
+            showToast("School CSV exported.");
+        }
+
+        /* =========================================
+           SINGLE ID CARD PREVIEW & DOWNLOAD
+        ========================================= */
+        async function previewTeacherID(udiseCode, teacherId) {
+            const school = dashboardData[udiseCode];
+            const teacher = school && school.teachers.find(t => t.id === teacherId);
+            if (!teacher) return;
+
+            const modal = document.getElementById('preview-modal');
+            const host = document.getElementById('preview-canvas-host');
+            const warnEl = document.getElementById('preview-warning');
+            document.getElementById('preview-modal-title').textContent = teacher.teacherName || 'ID Card Preview';
+            document.getElementById('preview-modal-subtitle').textContent = `${school.schoolName} • UDISE: ${school.udiseCode}`;
+            host.innerHTML = `<div class="p-16 flex flex-col items-center gap-3"><div class="loader"></div><span class="text-xs text-gray-500">Rendering preview...</span></div>`;
+            warnEl.classList.add('hidden');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            try {
+                const { canvas, photoWarning } = await window.IDCardGenerator.renderIDCardCanvas(teacher, school);
+                canvas.style.width = '310px';
+                canvas.style.height = 'auto';
+                canvas.style.display = 'block';
+                host.innerHTML = '';
+                host.appendChild(canvas);
+
+                if (photoWarning) {
+                    warnEl.textContent = `Note: Remote photo skipped (${photoWarning}). Click "Edit / Crop" to attach a local photo or enable Firebase Storage CORS.`;
+                    warnEl.classList.remove('hidden');
+                }
+
+                document.getElementById('preview-download-btn').onclick = () => downloadSingleTeacherID(udiseCode, teacherId);
+                document.getElementById('preview-edit-btn').onclick = () => {
+                    closePreviewModal();
+                    openEditTeacherModal(udiseCode, teacherId);
+                };
+            } catch (err) {
+                host.innerHTML = `<div class="p-8 text-red-600 text-sm">Failed to render preview: ${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        function closePreviewModal() {
+            const modal = document.getElementById('preview-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function downloadSingleTeacherID(udiseCode, teacherId) {
+            const school = dashboardData[udiseCode];
+            const teacher = school && school.teachers.find(t => t.id === teacherId);
+            if (!teacher) return;
+            try {
+                showToast(`Generating ID card for ${teacher.teacherName || 'teacher'}...`);
+                const res = await window.IDCardGenerator.downloadSingleIDCard(teacher, school);
+                if (res.photoWarning) {
+                    showToast(`Downloaded ${res.filename} (photo skipped due to CORS).`, "warning");
+                } else {
+                    showToast(`Downloaded ${res.filename}`);
+                }
+            } catch (err) {
+                showToast("Failed to generate ID card.", "error");
+            }
+        }
+
+        /* =========================================
+           MANUAL EDIT / ADD TEACHER + PHOTO CROPPER
+        ========================================= */
+        function openAddTeacherInActiveSchool() {
+            openEditTeacherModal(activeUdiseCode, null);
+        }
+
+        function openEditTeacherModal(udiseCode, teacherId) {
+            const school = udiseCode ? dashboardData[udiseCode] : null;
+            const teacher = (school && teacherId) ? school.teachers.find(t => t.id === teacherId) : null;
+
+            editCtx = {
+                originalUdise: udiseCode || null,
+                teacherId: teacher ? teacher.id : null,
+                existingPhotoUrl: teacher ? (teacher.photoUrl || '') : '',
+                croppedBlob: null,
+                croppedDataUrl: teacher ? (teacher._localPhotoDataUrl || '') : '',
+                photoRemoved: false
+            };
+
+            document.getElementById('edit-teacher-modal-title').textContent = teacher ? `Edit Teacher — ${teacher.teacherName}` : 'Add New Teacher Manually';
+            document.getElementById('et-name').value = teacher ? (teacher.teacherName || '') : '';
+            document.getElementById('et-designation').value = teacher ? (teacher.designation || '') : '';
+            document.getElementById('et-qualification').value = teacher ? (teacher.qualification || '') : '';
+            document.getElementById('et-mobile').value = teacher ? (teacher.mobileNo || '') : '';
+            document.getElementById('et-code').value = teacher && teacher.teacherCode !== 'N/A' ? (teacher.teacherCode || '') : '';
+            document.getElementById('et-blood').value = teacher ? normalizeBloodGroup(teacher.bloodGroup) : '';
+
+            document.getElementById('et-udise').value = (teacher && teacher.udiseCode) || (school && school.udiseCode) || '';
+            document.getElementById('et-school').value = (teacher && teacher.schoolName) || (school && school.schoolName) || '';
+            document.getElementById('et-block').value = (teacher && teacher.block) || (school && school.block) || '';
+            document.getElementById('et-district').value = (teacher && teacher.district) || (school && school.district) || '';
+            document.getElementById('et-pin').value = (teacher && teacher.pin) || (school && school.pin) || '';
+
+            document.getElementById('et-photo-zoom').value = (teacher && teacher.photoZoom) || 1;
+            document.getElementById('et-photo-panx').value = (teacher && teacher.photoOffsetX) || 0;
+            document.getElementById('et-photo-pany').value = (teacher && teacher.photoOffsetY) || 0;
+            document.getElementById('et-photo-file').value = '';
+
+            updateEditPhotoStatus();
+
+            const modal = document.getElementById('edit-teacher-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            refreshEditMiniPreview();
+        }
+
+        function closeEditTeacherModal() {
+            const modal = document.getElementById('edit-teacher-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            editCtx = null;
+        }
+
+        function updateEditPhotoStatus() {
+            const el = document.getElementById('et-photo-status');
+            if (!el || !editCtx) return;
+            if (editCtx.croppedDataUrl) {
+                el.textContent = editCtx.croppedBlob
+                    ? `New cropped photo ready (${Math.round(editCtx.croppedBlob.size / 1024)} KB) — will upload on Save.`
+                    : `Local cropped photo active.`;
+            } else if (!editCtx.photoRemoved && editCtx.existingPhotoUrl) {
+                el.textContent = `Using existing Firestore photo URL.`;
+            } else {
+                el.textContent = `No photo attached (template placeholder will appear).`;
+            }
+        }
+
+        function buildDraftTeacherFromEditForm() {
+            const zoom = Number(document.getElementById('et-photo-zoom').value) || 1;
+            const panX = Number(document.getElementById('et-photo-panx').value) || 0;
+            const panY = Number(document.getElementById('et-photo-pany').value) || 0;
+            document.getElementById('et-zoom-val').textContent = `${zoom.toFixed(2)}x`;
+            document.getElementById('et-panx-val').textContent = panX;
+            document.getElementById('et-pany-val').textContent = panY;
+
+            return {
+                udiseCode: document.getElementById('et-udise').value.trim(),
+                schoolName: document.getElementById('et-school').value.trim(),
+                block: document.getElementById('et-block').value.trim(),
+                district: document.getElementById('et-district').value.trim(),
+                pin: document.getElementById('et-pin').value.trim(),
+                teacherName: document.getElementById('et-name').value.trim(),
+                designation: document.getElementById('et-designation').value.trim(),
+                qualification: document.getElementById('et-qualification').value.trim(),
+                mobileNo: document.getElementById('et-mobile').value.trim(),
+                teacherCode: document.getElementById('et-code').value.trim() || 'N/A',
+                bloodGroup: document.getElementById('et-blood').value.trim(),
+                photoUrl: editCtx && !editCtx.photoRemoved ? editCtx.existingPhotoUrl : '',
+                _localPhotoDataUrl: editCtx ? editCtx.croppedDataUrl : '',
+                photoZoom: zoom,
+                photoOffsetX: panX,
+                photoOffsetY: panY
+            };
+        }
+
+        let miniPreviewQueued = false;
+        function refreshEditMiniPreview() {
+            if (!editCtx || miniPreviewQueued) return;
+            miniPreviewQueued = true;
+            requestAnimationFrame(async () => {
+                miniPreviewQueued = false;
+                if (!editCtx) return;
+                const host = document.getElementById('edit-mini-preview-host');
+                const draft = buildDraftTeacherFromEditForm();
+                try {
+                    const { canvas } = await window.IDCardGenerator.renderIDCardCanvas(draft, null, { scaleOverride: 1 });
+                    canvas.style.width = '265px';
+                    canvas.style.height = 'auto';
+                    canvas.style.display = 'block';
+                    host.innerHTML = '';
+                    host.appendChild(canvas);
+                } catch (_) {}
+            });
+        }
+
+        function openAdminPhotoCropperFromFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => openAdminCropperWithSrc(e.target.result);
+            reader.readAsDataURL(file);
+        }
+
+        async function recropCurrentTeacherPhoto() {
+            if (!editCtx) return;
+            if (editCtx.croppedDataUrl) {
+                openAdminCropperWithSrc(editCtx.croppedDataUrl);
+                return;
+            }
+            if (!editCtx.existingPhotoUrl) {
+                showToast("No photo yet — click 'Choose & Crop Photo' to pick one.", "warning");
+                return;
+            }
+            try {
+                const res = await fetch(editCtx.existingPhotoUrl, { mode: 'cors' });
+                if (!res.ok) throw new Error('Fetch failed');
+                const blob = await res.blob();
+                const reader = new FileReader();
+                reader.onload = (e) => openAdminCropperWithSrc(e.target.result);
+                reader.readAsDataURL(blob);
+            } catch (_) {
+                showToast("Remote photo blocked by CORS for re-cropping. Please choose a local photo file instead.", "warning");
+            }
+        }
+
+        function openAdminCropperWithSrc(dataUrl) {
+            const modal = document.getElementById('admin-cropper-modal');
+            const imgEl = document.getElementById('admin-cropper-img');
+            if (adminCropper) {
+                adminCropper.destroy();
+                adminCropper = null;
+            }
+            adminCropFlipX = 1;
+            adminCropIsCircle = (window.IDCardGenerator.state.config.photo.shape !== 'rect');
+            document.getElementById('admin-cropper-wrap').classList.toggle('admin-cropper-circle', adminCropIsCircle);
+            document.getElementById('admin-crop-ratio-btn').textContent = adminCropIsCircle ? 'Shape: Circle 1:1' : 'Shape: Free Rect';
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            imgEl.onload = () => {
+                imgEl.onload = null;
+                adminCropper = new Cropper(imgEl, {
+                    aspectRatio: adminCropIsCircle ? 1 : NaN,
+                    viewMode: 1,
+                    dragMode: 'move',
+                    autoCropArea: 0.88,
+                    guides: true,
+                    center: true,
+                    background: true,
+                    cropBoxMovable: true,
+                    cropBoxResizable: true
+                });
+            };
+            imgEl.src = dataUrl;
+        }
+
+        function adminCropperCmd(cmd, val) {
+            if (!adminCropper) return;
+            if (cmd === 'rotate') adminCropper.rotate(val);
+            else if (cmd === 'zoom') adminCropper.zoom(val);
+            else if (cmd === 'flipX') { adminCropFlipX *= -1; adminCropper.scaleX(adminCropFlipX); }
+            else if (cmd === 'reset') { adminCropFlipX = 1; adminCropper.reset(); }
+            else if (cmd === 'toggleRatio') {
+                adminCropIsCircle = !adminCropIsCircle;
+                adminCropper.setAspectRatio(adminCropIsCircle ? 1 : NaN);
+                document.getElementById('admin-cropper-wrap').classList.toggle('admin-cropper-circle', adminCropIsCircle);
+                document.getElementById('admin-crop-ratio-btn').textContent = adminCropIsCircle ? 'Shape: Circle 1:1' : 'Shape: Free Rect';
+            }
+        }
+
+        function closeAdminPhotoCropper() {
+            const modal = document.getElementById('admin-cropper-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (adminCropper) {
+                adminCropper.destroy();
+                adminCropper = null;
+            }
+            document.getElementById('et-photo-file').value = '';
+        }
+
+        function applyAdminPhotoCrop() {
+            if (!adminCropper || !editCtx) return;
+            const canvas = adminCropper.getCroppedCanvas({
+                width: 800,
+                height: 800,
+                fillColor: '#ffffff',
+                imageSmoothingEnabled: true,
+                imageSmoothingQuality: 'high'
+            });
+            if (!canvas) return showToast("Failed to crop image.", "error");
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
+            canvas.toBlob((blob) => {
+                editCtx.croppedBlob = blob;
+                editCtx.croppedDataUrl = dataUrl;
+                editCtx.photoRemoved = false;
+                // Reset per-teacher pan/zoom since photo is freshly cropped
+                document.getElementById('et-photo-zoom').value = 1;
+                document.getElementById('et-photo-panx').value = 0;
+                document.getElementById('et-photo-pany').value = 0;
+                updateEditPhotoStatus();
+                closeAdminPhotoCropper();
+                refreshEditMiniPreview();
+                showToast("Cropped photo applied!");
+            }, 'image/jpeg', 0.94);
+        }
+
+        function clearEditedTeacherPhoto() {
+            if (!editCtx) return;
+            editCtx.croppedBlob = null;
+            editCtx.croppedDataUrl = '';
+            editCtx.photoRemoved = true;
+            updateEditPhotoStatus();
+            refreshEditMiniPreview();
+        }
+
+        async function saveTeacherEdits(event) {
+            event.preventDefault();
+            if (!editCtx) return;
+            const btn = document.getElementById('et-save-btn');
+            const origText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+
+            const syncFirebase = document.getElementById('et-sync-firebase').checked;
+            const draft = buildDraftTeacherFromEditForm();
+            let finalPhotoUrl = draft.photoUrl;
+            let localOnlyWarning = false;
+
+            try {
+                if (syncFirebase && editCtx.croppedBlob) {
+                    try {
+                        const safeName = (draft.teacherName || 'teacher').replace(/[^a-zA-Z0-9]/g, '_');
+                        const storageRef = ref(storage, `student_photos/teachers/${Date.now()}_${safeName}_admin.jpg`);
+                        const uploadSnap = await uploadBytesResumable(storageRef, editCtx.croppedBlob, { contentType: 'image/jpeg' });
+                        finalPhotoUrl = await getDownloadURL(uploadSnap.ref);
+                    } catch (uploadErr) {
+                        console.warn('Storage upload failed, keeping local cropped photo:', uploadErr);
+                        localOnlyWarning = true;
+                    }
+                }
+
+                const payload = {
+                    schoolName: draft.schoolName,
+                    udiseCode: draft.udiseCode,
+                    block: draft.block,
+                    district: draft.district,
+                    pin: draft.pin,
+                    teacherName: draft.teacherName,
+                    designation: draft.designation,
+                    qualification: draft.qualification,
+                    mobileNo: draft.mobileNo,
+                    bloodGroup: draft.bloodGroup,
+                    teacherCode: draft.teacherCode,
+                    photoUrl: finalPhotoUrl,
+                    photoZoom: draft.photoZoom,
+                    photoOffsetX: draft.photoOffsetX,
+                    photoOffsetY: draft.photoOffsetY,
+                    timestamp: serverTimestamp()
+                };
+
+                let savedId = editCtx.teacherId;
+
+                if (syncFirebase) {
+                    if (editCtx.teacherId) {
+                        await updateDoc(doc(db, "teachers", editCtx.teacherId), payload);
+                    } else {
+                        const docRef = await addDoc(collection(db, "teachers"), payload);
+                        savedId = docRef.id;
+                    }
+                    // Ensure school document also exists
+                    if (draft.udiseCode) {
+                        await setDoc(doc(db, "schools", draft.udiseCode), {
+                            udiseCode: draft.udiseCode,
+                            schoolName: draft.schoolName,
+                            block: draft.block,
+                            district: draft.district,
+                            pin: draft.pin
+                        }, { merge: true });
+                    }
+                } else {
+                    if (!savedId) savedId = 'local_' + Date.now();
+                }
+
+                // Update in-memory dashboardData cleanly (preserving _localPhotoDataUrl for instant CORS-free card rendering!)
+                if (editCtx.originalUdise && dashboardData[editCtx.originalUdise] && editCtx.teacherId) {
+                    const oldArr = dashboardData[editCtx.originalUdise].teachers;
+                    const idx = oldArr.findIndex(t => t.id === editCtx.teacherId);
+                    if (idx !== -1) oldArr.splice(idx, 1);
+                    if (oldArr.length === 0 && editCtx.originalUdise !== draft.udiseCode) {
+                        delete dashboardData[editCtx.originalUdise];
+                    }
+                }
+
+                if (!dashboardData[draft.udiseCode]) {
+                    dashboardData[draft.udiseCode] = {
+                        schoolName: draft.schoolName,
+                        udiseCode: draft.udiseCode,
+                        block: draft.block,
+                        district: draft.district,
+                        pin: draft.pin,
+                        teachers: []
+                    };
+                }
+
+                dashboardData[draft.udiseCode].teachers.push({
+                    ...payload,
+                    id: savedId,
+                    _localPhotoDataUrl: editCtx.croppedDataUrl || ''
+                });
+
+                updateStatsBar();
+                populateStudioSampleDropdown();
+                renderSchoolsGrid();
+                if (activeUdiseCode && dashboardData[activeUdiseCode]) {
+                    renderTeacherTable();
+                }
+
+                closeEditTeacherModal();
+                if (localOnlyWarning) {
+                    showToast("Teacher saved! (Photo kept locally for ID generation because Storage upload failed.)", "warning");
+                } else {
+                    showToast(syncFirebase ? "Teacher updated & synced to Firebase!" : "Teacher updated locally for this session.");
+                }
+            } catch (err) {
+                console.error("Save teacher error:", err);
+                showToast("Failed to save to Firebase: " + (err.message || "Check permissions"), "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+
+        async function deleteSingleTeacher(udiseCode, teacherId) {
+            if (!confirm("Delete this teacher permanently? This cannot be undone.")) return;
+            const school = dashboardData[udiseCode];
+            if (!school) return;
+            try {
+                if (!String(teacherId).startsWith('local_')) {
+                    await deleteDoc(doc(db, "teachers", teacherId));
+                }
+                school.teachers = school.teachers.filter(t => t.id !== teacherId);
+                if (school.teachers.length === 0) {
+                    delete dashboardData[udiseCode];
+                    closeSchoolDetails();
+                } else {
+                    renderTeacherTable();
+                }
+                renderSchoolsGrid();
+                updateStatsBar();
+                showToast("Teacher deleted.");
+            } catch (err) {
+                showToast("Failed to delete teacher.", "error");
+            }
+        }
+
+        /* =========================================
+           EDIT SCHOOL DETAILS (SYNC ALL TEACHERS)
+        ========================================= */
+        function openEditSchoolModal() {
+            const school = activeUdiseCode && dashboardData[activeUdiseCode];
+            if (!school) return;
+            document.getElementById('es-udise').value = school.udiseCode;
+            document.getElementById('es-name').value = school.schoolName || '';
+            document.getElementById('es-block').value = school.block || '';
+            document.getElementById('es-district').value = school.district || '';
+            document.getElementById('es-pin').value = school.pin || '';
+            const modal = document.getElementById('edit-school-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditSchoolModal() {
+            const modal = document.getElementById('edit-school-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function saveSchoolEdits(event) {
+            event.preventDefault();
+            const school = activeUdiseCode && dashboardData[activeUdiseCode];
+            if (!school) return;
+            const btn = document.getElementById('es-save-btn');
+            btn.disabled = true;
+            btn.textContent = 'Syncing...';
+
+            const updated = {
+                schoolName: document.getElementById('es-name').value.trim(),
+                block: document.getElementById('es-block').value.trim(),
+                district: document.getElementById('es-district').value.trim(),
+                pin: document.getElementById('es-pin').value.trim()
+            };
+
+            try {
+                const batch = writeBatch(db);
+                batch.set(doc(db, "schools", school.udiseCode), { udiseCode: school.udiseCode, ...updated }, { merge: true });
+                school.teachers.forEach(t => {
+                    if (!String(t.id).startsWith('local_')) {
+                        batch.update(doc(db, "teachers", t.id), updated);
+                    }
+                });
+                await batch.commit();
+
+                Object.assign(school, updated);
+                school.teachers.forEach(t => Object.assign(t, updated));
+                document.getElementById('detail-school-name').textContent = school.schoolName;
+                document.getElementById('detail-school-meta').textContent = `UDISE: ${school.udiseCode} • Block: ${school.block} • District: ${school.district} • PIN: ${school.pin}`;
+                renderSchoolsGrid();
+                closeEditSchoolModal();
+                showToast("School details synced across all teachers!");
+            } catch (err) {
+                console.error(err);
+                showToast("Failed to update school details.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Save & Sync All Teachers';
+            }
+        }
+
+        /* =========================================
+           CARD DESIGNER STUDIO ACTIONS
+        ========================================= */
+        function openDesignerModal() {
+            document.getElementById('setting-format').value = window.IDCardGenerator.state.outputFormat;
+            document.getElementById('setting-scale').value = String(window.IDCardGenerator.state.renderScale);
+            populateStudioSampleDropdown();
+            const modal = document.getElementById('designer-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            window.CardStudio.renderElementTabs();
+            window.CardStudio.renderInspector();
+            window.CardStudio.renderPreviewNow();
+        }
+
+        function closeDesignerModal() {
+            const modal = document.getElementById('designer-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function updateExportSettings() {
+            window.IDCardGenerator.state.outputFormat = document.getElementById('setting-format').value;
+            window.IDCardGenerator.state.renderScale = Number(document.getElementById('setting-scale').value) || 2;
+            window.IDCardGenerator.saveConfigToStorage();
+        }
+
+        async function handleSignatureUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            lastSignatureFile = file;
+            const removeBg = document.getElementById('sig-remove-bg')?.checked ?? true;
+            try {
+                await window.IDCardGenerator.setSignatureFromFile(file, removeBg);
+                updateSigStatusBadge();
+                showToast("Authorized signature uploaded.");
+                window.CardStudio.renderPreviewNow();
+            } catch (_) {
+                showToast("Failed to load signature image.", "error");
+            }
+        }
+
+        async function toggleSignatureBgRemoval(event) {
+            const removeBg = event.target.checked;
+            window.IDCardGenerator.state.removeSigBg = removeBg;
+            if (lastSignatureFile) {
+                await window.IDCardGenerator.setSignatureFromFile(lastSignatureFile, removeBg);
+                window.CardStudio.renderPreviewNow();
+            }
+        }
+
+        async function clearSignature() {
+            lastSignatureFile = null;
+            const input = document.getElementById('sig-file-input');
+            if (input) input.value = '';
+            await window.IDCardGenerator.setSignatureFromFile(null);
+            updateSigStatusBadge();
+            showToast("Signature removed.");
+            window.CardStudio.renderPreviewNow();
+        }
+
+        async function handleTemplateUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            try {
+                const img = await window.IDCardGenerator.setTemplateFromFile(file, true);
+                showToast(`New blank template loaded (${img.naturalWidth}×${img.naturalHeight}). Drag fields to align!`);
+                window.CardStudio.renderInspector();
+                window.CardStudio.renderPreviewNow();
+            } catch (_) {
+                showToast("Failed to load template image.", "error");
+            }
+        }
+
+        async function resetBlankTemplate() {
+            const input = document.getElementById('template-file-input');
+            if (input) input.value = '';
+            await window.IDCardGenerator.resetTemplate();
+            showToast("Restored default Odisha blank template & calibrated coordinates.");
+            window.CardStudio.renderInspector();
+            window.CardStudio.renderPreviewNow();
+        }
+
+        function handleResetDesignerDefaults() {
+            if (!confirm("Reset all coordinates, font sizes, and colors back to defaults?")) return;
+            window.IDCardGenerator.resetConfigToDefault();
+            window.CardStudio.renderInspector();
+            window.CardStudio.renderPreviewNow();
+            showToast("Reset coordinates & styles to default.");
+        }
+
+        function handleExportPreset() {
+            const json = window.IDCardGenerator.exportPresetJSON();
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `id_card_layout_preset_${new Date().toISOString().slice(0,10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("Preset JSON exported!");
+        }
+
+        function handleImportPreset(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    window.IDCardGenerator.importPresetJSON(e.target.result);
+                    document.getElementById('setting-format').value = window.IDCardGenerator.state.outputFormat;
+                    document.getElementById('setting-scale').value = String(window.IDCardGenerator.state.renderScale);
+                    window.CardStudio.renderInspector();
+                    window.CardStudio.renderPreviewNow();
+                    showToast("Layout preset imported!");
+                } catch (err) {
+                    showToast("Invalid preset JSON file.", "error");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        /* =========================================
+           SCHOOL HEADER LINE SPLIT OVERRIDE
+        ========================================= */
+        function toggleHeaderSplitEditor() {
+            const el = document.getElementById('school-split-editor');
+            if (!activeUdiseCode) return;
+            const school = dashboardData[activeUdiseCode];
+            const split = window.IDCardGenerator.splitSchoolName(school.schoolName, activeUdiseCode);
+            document.getElementById('split-line1-input').value = split.line1;
+            document.getElementById('split-line2-input').value = split.line2;
+            el.classList.toggle('hidden');
+        }
+
+        function saveSchoolSplitOverride() {
+            if (!activeUdiseCode) return;
+            window.IDCardGenerator.state.schoolOverrides[activeUdiseCode] = {
+                line1: document.getElementById('split-line1-input').value.trim(),
+                line2: document.getElementById('split-line2-input').value.trim()
+            };
+            window.IDCardGenerator.saveConfigToStorage();
+            showToast("Updated card header lines for this school.");
+            document.getElementById('school-split-editor').classList.add('hidden');
+        }
+
+        function resetSchoolSplitOverride() {
+            if (!activeUdiseCode) return;
+            delete window.IDCardGenerator.state.schoolOverrides[activeUdiseCode];
+            window.IDCardGenerator.saveConfigToStorage();
+            const school = dashboardData[activeUdiseCode];
+            const split = window.IDCardGenerator.splitSchoolName(school.schoolName, activeUdiseCode);
+            document.getElementById('split-line1-input').value = split.line1;
+            document.getElementById('split-line2-input').value = split.line2;
+            showToast("Restored automatic school header split.");
+        }
+
+        /* =========================================
+           DELETE SCHOOL (ORIGINAL FUNCTIONALITY)
+        ========================================= */
+        async function deleteSchool(udiseCode, event) {
+            event.stopPropagation();
+            if (!confirm("Are you sure you want to delete this school and ALL its teachers? This action cannot be undone.")) return;
+            const school = dashboardData[udiseCode];
+            if (!school || !school.teachers) return;
+
+            const loader = document.getElementById('admin-loader');
+            loader.classList.remove('hidden');
+
+            try {
+                const batch = writeBatch(db);
+                school.teachers.forEach(teacher => {
+                    if (!String(teacher.id).startsWith('local_')) {
+                        batch.delete(doc(db, "teachers", teacher.id));
+                    }
+                });
+                await batch.commit();
+                showToast("School and teachers deleted successfully.");
+                await loadDashboardData();
+            } catch (error) {
+                console.error("Error deleting school records:", error);
+                showToast("Failed to delete records. Check permissions.", "error");
+                loader.classList.add('hidden');
+            }
+        }
+
+        /* =========================================
+           LOAD & RENDER DASHBOARD DATA
+        ========================================= */
+        function renderSchoolsGrid() {
+            const schoolsGrid = document.getElementById('schoolsGrid');
+            const emptyState = document.getElementById('empty-state');
+            const q = (document.getElementById('school-search-input')?.value || '').trim().toLowerCase();
+
+            const allSchools = Object.values(dashboardData);
+            const filtered = q
+                ? allSchools.filter(s =>
+                    (s.schoolName || '').toLowerCase().includes(q) ||
+                    (s.udiseCode || '').toLowerCase().includes(q) ||
+                    (s.block || '').toLowerCase().includes(q) ||
+                    (s.district || '').toLowerCase().includes(q)
+                )
+                : allSchools;
+
+            document.getElementById('school-filter-count').textContent = q
+                ? `Showing ${filtered.length} of ${allSchools.length} schools`
+                : `${allSchools.length} school${allSchools.length === 1 ? '' : 's'}`;
+
+            schoolsGrid.innerHTML = '';
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            filtered.forEach(school => {
+                const card = document.createElement('div');
+                card.className = "bg-white p-5 rounded-xl border border-gray-200 shadow-xs hover:shadow-md transition-shadow cursor-pointer group flex flex-col justify-between";
+                card.onclick = () => openSchoolDetails(school.udiseCode);
+
+                const safeUdise = escapeHtml(school.udiseCode).replace(/'/g, "\\'");
+                const missingCount = school.teachers.filter(t => !t.photoUrl && !t._localPhotoDataUrl).length;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-start gap-2 mb-2">
+                            <h3 class="font-bold text-gray-800 text-base leading-snug group-hover:text-blue-600 transition-colors">${escapeHtml(school.schoolName)}</h3>
+                            <span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap">${school.teachers.length} Teachers</span>
+                        </div>
+                        <p class="text-sm text-gray-500 mb-1">UDISE: <span class="font-mono font-medium text-gray-700">${escapeHtml(school.udiseCode)}</span></p>
+                        <p class="text-xs text-gray-500 line-clamp-1">${escapeHtml([school.block, school.district, school.pin].filter(Boolean).join(', '))}</p>
+                        ${missingCount > 0 ? `<p class="text-[11px] text-amber-600 font-medium mt-1.5">${missingCount} teacher(s) missing photo</p>` : ''}
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between gap-2 text-sm font-medium">
+                        <div class="text-blue-600 flex items-center text-xs font-semibold">
+                            Manage
+                            <svg class="w-4 h-4 ml-0.5 transform group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button onclick="downloadSchoolA4('${safeUdise}', event)" class="px-2 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-600 hover:text-white border border-purple-200 text-xs font-semibold transition-colors" title="Download 9-up A4 Print Sheets ZIP">A4</button>
+                            <button onclick="downloadSchoolIDs('${safeUdise}', event)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white border border-emerald-200 text-xs font-semibold transition-colors" title="Download all ID cards for this school as ZIP">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                ZIP
+                            </button>
+                            <button onclick="deleteSchool('${safeUdise}', event)" class="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded-lg transition-colors" title="Delete School & Teachers">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                schoolsGrid.appendChild(card);
+            });
+        }
+
+        async function loadDashboardData() {
+            const loader = document.getElementById('admin-loader');
+            loader.classList.remove('hidden');
+            closeSchoolDetails();
+
+            try {
+                const q = query(collection(db, "teachers"));
+                const querySnapshot = await getDocs(q);
+
+                dashboardData = {};
+                querySnapshot.forEach((docSnap) => {
+                    const data = docSnap.data();
+                    const id = docSnap.id;
+                    const udise = data.udiseCode || 'UNKNOWN';
+
+                    if (!dashboardData[udise]) {
+                        dashboardData[udise] = {
+                            schoolName: data.schoolName || 'Unnamed School',
+                            udiseCode: udise,
+                            block: data.block || '',
+                            district: data.district || '',
+                            pin: data.pin || '',
+                            teachers: []
+                        };
+                    }
+                    dashboardData[udise].teachers.push({ id, ...data });
+                });
+
+                updateStatsBar();
+                populateStudioSampleDropdown();
+                renderSchoolsGrid();
+            } catch (error) {
+                console.error("Error fetching data:", error);
+                if (error.code === 'permission-denied') {
+                    showToast("Permission Denied: Unable to read 'teachers' collection. Check Firestore Rules.", "error");
+                } else {
+                    showToast("Failed to load dashboard data.", "error");
+                }
+            } finally {
+                loader.classList.add('hidden');
+            }
+        }
+
+        function renderTeacherTable() {
+            const school = activeUdiseCode && dashboardData[activeUdiseCode];
+            if (!school) return;
+
+            const q = (document.getElementById('teacher-search-input')?.value || '').trim().toLowerCase();
+            const list = q
+                ? school.teachers.filter(t =>
+                    (t.teacherName || '').toLowerCase().includes(q) ||
+                    (t.teacherCode || '').toLowerCase().includes(q) ||
+                    (t.designation || '').toLowerCase().includes(q) ||
+                    (t.mobileNo || '').toLowerCase().includes(q) ||
+                    (t.bloodGroup || '').toLowerCase().includes(q)
+                )
+                : school.teachers;
+
+            document.getElementById('teacher-filter-count').textContent = `${list.length} of ${school.teachers.length} teachers`;
+
+            const tbody = document.getElementById('teacherTableBody');
+            tbody.innerHTML = '';
+
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-gray-500">No matching teachers found.</td></tr>`;
+                return;
+            }
+
+            const safeUdise = escapeHtml(activeUdiseCode).replace(/'/g, "\\'");
+
+            list.forEach(teacher => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-gray-100 hover:bg-gray-50 transition-colors";
+                const safeId = escapeHtml(teacher.id).replace(/'/g, "\\'");
+                const photoSrc = teacher._localPhotoDataUrl || teacher.photoUrl || 'https://placehold.co/48x48/e2e8f0/94a3b8?text=N/A';
+                const hasValidPhoto = Boolean(teacher._localPhotoDataUrl || teacher.photoUrl);
+
+                tr.innerHTML = `
+                    <td class="py-3 px-2">
+                        <img src="${escapeHtml(photoSrc)}" alt="Photo" onclick="openEditTeacherModal('${safeUdise}','${safeId}')" class="w-12 h-12 rounded-full object-cover border-2 border-gray-200 shadow-xs cursor-pointer hover:border-blue-500 transition" title="Click to change/crop photo" onerror="this.src='https://placehold.co/48x48/e2e8f0/94a3b8?text=Err'">
+                    </td>
+                    <td class="py-3 px-2">
+                        <div class="font-semibold text-gray-800">${escapeHtml(teacher.teacherName || 'N/A')}</div>
+                        <div class="text-xs text-gray-500 font-mono">Code: ${escapeHtml(teacher.teacherCode || 'N/A')}</div>
+                    </td>
+                    <td class="py-3 px-2 text-gray-600">${escapeHtml(teacher.designation || 'N/A')}</td>
+                    <td class="py-3 px-2 font-semibold ${teacher.bloodGroup ? 'text-red-600' : 'text-gray-400'}">${escapeHtml(teacher.bloodGroup || 'N/A')}</td>
+                    <td class="py-3 px-2 text-gray-600 font-mono text-xs">${escapeHtml(teacher.mobileNo || 'N/A')}</td>
+                    <td class="py-3 px-2 text-gray-600 truncate max-w-[140px]" title="${escapeHtml(teacher.qualification || '')}">${escapeHtml(teacher.qualification || 'N/A')}</td>
+                    <td class="py-3 px-2">
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="openEditTeacherModal('${safeUdise}','${safeId}')" class="px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white transition-colors text-xs font-semibold" title="Edit Details & Crop Photo">Edit</button>
+                            <button onclick="previewTeacherID('${safeUdise}','${safeId}')" class="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white transition-colors text-xs font-semibold" title="Preview Generated ID Card">Preview</button>
+                            <button onclick="downloadSingleTeacherID('${safeUdise}','${safeId}')" class="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white transition-colors text-xs font-semibold" title="Download Generated ID Card">ID</button>
+                            <button onclick="downloadTeacherPhoto('${escapeHtml(teacher._localPhotoDataUrl || teacher.photoUrl || '').replace(/'/g, "\\'")}', '${escapeHtml(teacher.teacherName || 'Teacher').replace(/'/g, "\\'")}', '${escapeHtml(teacher.teacherCode || '').replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors ${!hasValidPhoto ? 'opacity-35 cursor-not-allowed pointer-events-none' : ''}" title="${hasValidPhoto ? 'Download Raw Photo' : 'No Photo'}" ${!hasValidPhoto ? 'disabled' : ''}>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                            </button>
+                            <button onclick="deleteSingleTeacher('${safeUdise}','${safeId}')" class="p-1.5 rounded-lg border border-red-100 text-red-500 hover:bg-red-50 hover:text-red-700 transition-colors" title="Delete Teacher">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openSchoolDetails(udiseCode) {
+            const school = dashboardData[udiseCode];
+            if (!school) return;
+            activeUdiseCode = udiseCode;
+
+            document.getElementById('school-list-view').classList.replace('block', 'hidden');
+            document.getElementById('teacher-list-view').classList.replace('hidden', 'flex');
+            document.getElementById('school-split-editor').classList.add('hidden');
+            document.getElementById('teacher-search-input').value = '';
+
+            document.getElementById('detail-school-name').textContent = school.schoolName;
+            document.getElementById('detail-school-meta').textContent = `UDISE: ${school.udiseCode} • Block: ${school.block} • District: ${school.district} • PIN: ${school.pin}`;
+            renderTeacherTable();
+        }
+
+        function closeSchoolDetails() {
+            activeUdiseCode = null;
+            document.getElementById('teacher-list-view').classList.replace('flex', 'hidden');
+            document.getElementById('school-list-view').classList.replace('hidden', 'block');
+        }
+
+        // Expose globally for inline handlers
+        Object.assign(window, {
+            loadDashboardData,
+            renderSchoolsGrid,
+            renderTeacherTable,
+            openSchoolDetails,
+            closeSchoolDetails,
+            downloadTeacherPhoto,
+            deleteSchool,
+            deleteSingleTeacher,
+            downloadSchoolIDs,
+            downloadActiveSchoolIDs,
+            downloadSchoolA4,
+            downloadActiveSchoolA4,
+            downloadAllSchoolsIDs,
+            exportAllCSV,
+            exportActiveSchoolCSV,
+            previewTeacherID,
+            closePreviewModal,
+            downloadSingleTeacherID,
+            openAddTeacherInActiveSchool,
+            openEditTeacherModal,
+            closeEditTeacherModal,
+            refreshEditMiniPreview,
+            openAdminPhotoCropperFromFile,
+            recropCurrentTeacherPhoto,
+            adminCropperCmd,
+            closeAdminPhotoCropper,
+            applyAdminPhotoCrop,
+            clearEditedTeacherPhoto,
+            saveTeacherEdits,
+            openEditSchoolModal,
+            closeEditSchoolModal,
+            saveSchoolEdits,
+            openDesignerModal,
+            closeDesignerModal,
+            updateExportSettings,
+            handleSignatureUpload,
+            toggleSignatureBgRemoval,
+            clearSignature,
+            handleTemplateUpload,
+            resetBlankTemplate,
+            handleResetDesignerDefaults,
+            handleExportPreset,
+            handleImportPreset,
+            toggleHeaderSplitEditor,
+            saveSchoolSplitOverride,
+            resetSchoolSplitOverride
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            window.CardStudio.init({ getPreviewSample: getSelectedStudioSample });
+            loadDashboardData();
+        });
+    </script>
+</body>
+</html>
