@@ -127,6 +127,23 @@
 
     <!-- Main Container -->
     <div class="max-w-lg mx-auto p-4 pt-4">
+
+        <!-- ================= DIRECT ACCESS LOADER ================= -->
+        <div id="directAccessLoader" class="hidden bg-white p-8 rounded-2xl shadow-sm border border-gray-100 text-center my-8">
+            <div id="directAccessSpinner" class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-600 text-2xl">
+                <i class="fas fa-spinner fa-spin"></i>
+            </div>
+            <h3 id="directAccessTitle" class="text-xl font-bold text-gray-900 mb-2">Opening Your School Portal...</h3>
+            <p id="directAccessMsg" class="text-sm text-gray-500 mb-4">Loading direct access without login. Please wait a moment.</p>
+            <div id="directAccessRetryBox" class="hidden flex flex-col gap-2 mt-4">
+                <button onclick="window.location.reload()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition">
+                    <i class="fas fa-redo-alt mr-2"></i> Retry Direct Access
+                </button>
+                <button onclick="showAuthScreen()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl transition text-sm">
+                    Go to Manual Login
+                </button>
+            </div>
+        </div>
         
         <!-- ================= SAAS AUTHENTICATION SECTION ================= -->
         <div id="authSection" class="hidden animate-fade-in">
@@ -208,9 +225,9 @@
                 </div>
 
                 <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 mb-5">
-                    <label class="block text-sm font-bold text-gray-700 mb-1"><i class="fas fa-key text-blue-500 mr-1"></i> Create App Password *</label>
-                    <input type="password" id="regPass" placeholder="Create a secure password" class="w-full p-3 border border-gray-300 rounded-xl bg-white focus:ring-2 focus:ring-blue-500 transition">
-                    <p class="text-[11px] text-gray-500 mt-2 leading-tight">You will use this to log in securely tomorrow. Keep it safe!</p>
+                    <label class="block text-sm font-bold text-gray-700 mb-1"><i class="fas fa-key text-blue-500 mr-1"></i> App Password</label>
+                    <input type="text" id="regPass" value="School@123" placeholder="Default: School@123" class="w-full p-3 border border-gray-300 rounded-xl bg-white focus:ring-2 focus:ring-blue-500 transition">
+                    <p class="text-[11px] text-gray-500 mt-2 leading-tight">Default login password is <b>School@123</b>. You can keep it or change it.</p>
                 </div>
 
                 <button id="addSchoolBtn" onclick="registerSchool()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-md transition">Register School</button>
@@ -348,7 +365,7 @@
             
             <div id="udiseSelectorList" class="flex flex-col gap-3 max-h-[60vh] overflow-y-auto pr-1 pb-4"></div>
             
-            <button onclick="document.getElementById('udiseSelectorModal').classList.add('hidden')" class="mt-2 w-full bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold py-3 rounded-xl transition">Cancel</button>
+            <button onclick="document.getElementById('udiseSelectorModal').classList.add('hidden'); if(!currentSchoolData) showAuthScreen();" class="mt-2 w-full bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold py-3 rounded-xl transition">Cancel</button>
         </div>
     </div>
 
@@ -569,6 +586,29 @@
 
     <script>
         const WA_NUMBER = "917855800205"; // Admin WhatsApp Number
+        const DEFAULT_SCHOOL_PASSWORD = "School@123";
+
+        function generateDirectToken() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+            let token = '';
+            if (window.crypto && window.crypto.getRandomValues) {
+                const arr = new Uint8Array(14);
+                window.crypto.getRandomValues(arr);
+                for (let i = 0; i < arr.length; i++) token += chars[arr[i] % chars.length];
+            } else {
+                for (let i = 0; i < 14; i++) token += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return token;
+        }
+
+        function showAuthScreen() {
+            const loader = document.getElementById('directAccessLoader');
+            if (loader) loader.classList.add('hidden');
+            document.getElementById('authSection').classList.remove('hidden');
+            document.getElementById('entrySection').classList.add('hidden');
+            document.getElementById('sidebarEditProfileBtn').classList.add('hidden');
+            document.getElementById('schoolNameSubHeader').classList.add('hidden');
+        }
 
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
@@ -631,6 +671,76 @@
             window.open(`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank');
         };
 
+        async function completeSchoolLogin(udise, sData) {
+            const loader = document.getElementById('directAccessLoader');
+            const snapshot = await firestore.collection('students').where('udise', '==', udise).get();
+
+            if (!snapshot.empty) {
+                const docs = snapshot.docs.map(d => ({ id: d.id, data: d.data() }));
+                const groups = {};
+                docs.forEach(d => {
+                    const src = getStudentSource(d.data);
+                    const rName = d.data.schoolName || sData.name || '(Unnamed School)';
+                    const key = src + '|' + rName;
+                    if(!groups[key]) groups[key] = { source: src, name: rName, docs: [] };
+                    groups[key].docs.push(d);
+                });
+
+                const keys = Object.keys(groups);
+                if (keys.length === 1) {
+                    const g = groups[keys[0]];
+                    g.schoolType = sData.schoolType || 'govt';
+                    g.customFields = (sData.customFields && sData.customFields.length > 0) ? sData.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
+                    performRestore(g.docs, g.name, udise, g.source, sData);
+                } else {
+                    if (loader) loader.classList.add('hidden');
+                    document.getElementById('authSection').classList.add('hidden');
+                    const list = document.getElementById('udiseSelectorList');
+                    list.innerHTML = '';
+                    keys.forEach(key => {
+                        const g = groups[key];
+                        const btnHtml = document.createElement('button');
+                        btnHtml.className = g.source === 'excel' 
+                            ? 'w-full text-left bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 p-4 rounded-xl transition'
+                            : 'w-full text-left bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-900 p-4 rounded-xl transition';
+
+                        const icon = g.source === 'excel' ? 'fa-file-excel text-purple-600' : 'fa-mobile-alt text-blue-600';
+                        const title = g.source === 'excel' ? 'Excel Upload Data' : 'App Manual Data';
+
+                        btnHtml.innerHTML = `<div class="font-bold mb-1"><i class="fas ${icon} mr-2"></i>${title}</div>
+                                             <div class="text-xs opacity-80 flex justify-between"><span>${escapeHtml(g.name)}</span> <b>${g.docs.length} Students</b></div>`;
+
+                        btnHtml.onclick = () => {
+                            document.getElementById('udiseSelectorModal').classList.add('hidden');
+                            performRestore(g.docs, g.name, udise, g.source, sData);
+                        };
+                        list.appendChild(btnHtml);
+                    });
+                    document.getElementById('udiseSelectorModal').classList.remove('hidden');
+                }
+            } else {
+                const schoolName = sData.name || 'Unnamed School';
+                const localId = `[Manual] ${schoolName}_${udise}`;
+                const schoolObj = {
+                    name: localId,
+                    realSchoolName: schoolName,
+                    source: 'manual',
+                    phone: sData.phone || '', block: sData.block || '', district: sData.district || '',
+                    pin: sData.pin || '', udise: udise, hmSignature: sData.hmSignature || '',
+                    createdAt: sData.createdAt || Date.now(),
+                    importStatus: sData.importStatus || 'manual',
+                    udiseUser: sData.udiseUser || udise,
+                    udisePass: sData.udisePass || '',
+                    schoolType: sData.schoolType || 'govt',
+                    customFields: (sData.customFields && sData.customFields.length > 0) ? sData.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone']
+                };
+
+                const tx = db.transaction(['schools'], 'readwrite');
+                tx.objectStore('schools').put(schoolObj);
+                tx.oncomplete = () => { enterSchool(schoolObj); };
+            }
+        }
+
         window.loginSchool = async function() {
             const udise = document.getElementById('loginUdise').value.trim();
             const pass = document.getElementById('loginPass').value.trim();
@@ -644,95 +754,63 @@
 
             try {
                 const schoolDoc = await firestore.collection('schools').doc(udise).get();
-                if (!schoolDoc.exists) {
-                    showToast("School not found! Please register.", "error");
-                    btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login & Load Data';
-                    btn.disabled = false;
-                    return;
-                }
-                
-                const sData = schoolDoc.data();
-                if (!sData.appPassword) {
-                    await showConfirm("Security Update: Your account needs a security update. Please contact the Admin to get an App Password.", "Account Locked", "Contact Admin").then(res => {
-                        if(res) forgotPassword();
-                    });
-                    btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login & Load Data';
-                    btn.disabled = false;
-                    return;
-                }
-                
-                if (sData.appPassword !== pass) {
-                    showToast("Incorrect Password!", "error");
-                    btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login & Load Data';
-                    btn.disabled = false;
-                    return;
+                let sData = null;
+
+                if (schoolDoc.exists) {
+                    sData = schoolDoc.data();
+                    const expectedPass = sData.appPassword || DEFAULT_SCHOOL_PASSWORD;
+
+                    if (pass !== expectedPass) {
+                        showToast("Incorrect Password!", "error");
+                        btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login & Load Data';
+                        btn.disabled = false;
+                        return;
+                    }
+
+                    if (!sData.appPassword) {
+                        sData.appPassword = DEFAULT_SCHOOL_PASSWORD;
+                        firestore.collection('schools').doc(udise).set({
+                            appPassword: DEFAULT_SCHOOL_PASSWORD,
+                            lastModified: Date.now()
+                        }, { merge: true }).catch(err => console.error(err));
+                    }
+                } else {
+                    // Support legacy / Excel-uploaded schools that only have student records
+                    const legacySnap = await firestore.collection('students').where('udise', '==', udise).limit(1).get();
+                    if (legacySnap.empty) {
+                        showToast("School not found! Please register.", "error");
+                        btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login & Load Data';
+                        btn.disabled = false;
+                        return;
+                    }
+                    if (pass !== DEFAULT_SCHOOL_PASSWORD) {
+                        showToast("Incorrect Password!", "error");
+                        btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login & Load Data';
+                        btn.disabled = false;
+                        return;
+                    }
+                    const st = legacySnap.docs[0].data();
+                    sData = {
+                        schoolType: 'govt',
+                        name: st.schoolName || 'School ' + udise,
+                        udise: udise,
+                        appPassword: DEFAULT_SCHOOL_PASSWORD,
+                        directToken: generateDirectToken(),
+                        phone: st.hmPhone || '',
+                        block: st.block || '',
+                        district: st.district || '',
+                        pin: st.pin || '',
+                        hmSignature: st.hmSignature || '',
+                        customFields: ['name', 'class', 'roll', 'dob', 'blood', 'phone'],
+                        createdAt: Date.now(),
+                        lastModified: Date.now(),
+                        importStatus: 'manual'
+                    };
+                    firestore.collection('schools').doc(udise).set(sData, { merge: true }).catch(err => console.error(err));
                 }
 
                 showToast("Login Success! Loading your data...", "success");
-                const snapshot = await firestore.collection('students').where('udise', '==', udise).get();
-                
-                if (!snapshot.empty) {
-                    const docs = snapshot.docs.map(d => ({ id: d.id, data: d.data() }));
-                    const groups = {};
-                    docs.forEach(d => {
-                        const src = getStudentSource(d.data);
-                        const rName = d.data.schoolName || sData.name || '(Unnamed School)';
-                        const key = src + '|' + rName;
-                        if(!groups[key]) groups[key] = { source: src, name: rName, docs: [] };
-                        groups[key].docs.push(d);
-                    });
-                    
-                    const keys = Object.keys(groups);
-                    if (keys.length === 1) {
-                        const g = groups[keys[0]];
-                        g.schoolType = sData.schoolType || 'govt';
-                        g.customFields = (sData.customFields && sData.customFields.length > 0) ? sData.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
-                        performRestore(g.docs, g.name, udise, g.source, sData);
-                    } else {
-                        document.getElementById('authSection').classList.add('hidden');
-                        const list = document.getElementById('udiseSelectorList');
-                        list.innerHTML = '';
-                        keys.forEach(key => {
-                            const g = groups[key];
-                            const btnHtml = document.createElement('button');
-                            btnHtml.className = g.source === 'excel' 
-                                ? 'w-full text-left bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 p-4 rounded-xl transition'
-                                : 'w-full text-left bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-900 p-4 rounded-xl transition';
-                            
-                            const icon = g.source === 'excel' ? 'fa-file-excel text-purple-600' : 'fa-mobile-alt text-blue-600';
-                            const title = g.source === 'excel' ? 'Excel Upload Data' : 'App Manual Data';
-                            
-                            btnHtml.innerHTML = `<div class="font-bold mb-1"><i class="fas ${icon} mr-2"></i>${title}</div>
-                                                 <div class="text-xs opacity-80 flex justify-between"><span>${escapeHtml(g.name)}</span> <b>${g.docs.length} Students</b></div>`;
-                            
-                            btnHtml.onclick = () => {
-                                document.getElementById('udiseSelectorModal').classList.add('hidden');
-                                performRestore(g.docs, g.name, udise, g.source, sData);
-                            };
-                            list.appendChild(btnHtml);
-                        });
-                        document.getElementById('udiseSelectorModal').classList.remove('hidden');
-                    }
-                } else {
-                    const localId = `[Manual] ${sData.name}_${udise}`;
-                    const schoolObj = {
-                        name: localId,
-                        realSchoolName: sData.name,
-                        source: 'manual',
-                        phone: sData.phone || '', block: sData.block || '', district: sData.district || '',
-                        pin: sData.pin || '', udise: udise, hmSignature: sData.hmSignature || '',
-                        createdAt: sData.createdAt || Date.now(),
-                        importStatus: sData.importStatus || 'manual',
-                        udiseUser: sData.udiseUser || udise,
-                        udisePass: sData.udisePass || '',
-                        schoolType: sData.schoolType || 'govt',
-                        customFields: (sData.customFields && sData.customFields.length > 0) ? sData.customFields : ['name', 'class', 'roll', 'dob', 'blood', 'phone']
-                    };
-                    
-                    const tx = db.transaction(['schools'], 'readwrite');
-                    tx.objectStore('schools').put(schoolObj);
-                    tx.oncomplete = () => { enterSchool(schoolObj); };
-                }
+                await completeSchoolLogin(udise, sData);
             } catch (err) {
                 showToast("Server error. Check connection.", "error");
             } finally {
@@ -745,7 +823,7 @@
             const type = document.getElementById('regType').value;
             const udise = document.getElementById('newUdise').value.trim();
             const name = document.getElementById('newSchoolName').value.trim();
-            const pass = document.getElementById('regPass').value.trim();
+            const pass = document.getElementById('regPass').value.trim() || DEFAULT_SCHOOL_PASSWORD;
             const phone = document.getElementById('newSchoolPhone').value.trim();
             const block = document.getElementById('newBlock').value.trim();
             const district = document.getElementById('newDistrict').value.trim();
@@ -753,7 +831,7 @@
             const signFile = document.getElementById('newHmSign').files[0];
             const btn = document.getElementById('addSchoolBtn');
 
-            if(!udise || !pass || !name || !phone) return showToast("Please fill all required fields.", "error"); 
+            if(!udise || !name || !phone) return showToast("Please fill all required fields.", "error"); 
             if(!navigator.onLine) return showToast("Internet required to register.", "error");
 
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Registering...';
@@ -792,7 +870,7 @@
                 }
 
                 const schoolObj = { 
-                    schoolType: type, name: name, udise: udise, appPassword: pass, phone: phone, 
+                    schoolType: type, name: name, udise: udise, appPassword: pass, directToken: generateDirectToken(), phone: phone, 
                     block: block, district: district, pin: pin, customFields: customFields, 
                     hmSignature: finalSignUrl, createdAt: Date.now(), lastModified: Date.now(), importStatus: 'manual' 
                 };
@@ -1526,27 +1604,170 @@
             }
         }
 
+        function setDirectLoaderState(title, msg, showRetry = false, isError = false) {
+            const loader = document.getElementById('directAccessLoader');
+            const spinner = document.getElementById('directAccessSpinner');
+            const titleEl = document.getElementById('directAccessTitle');
+            const msgEl = document.getElementById('directAccessMsg');
+            const retryBox = document.getElementById('directAccessRetryBox');
+
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('entrySection').classList.add('hidden');
+            document.getElementById('sidebarEditProfileBtn').classList.add('hidden');
+            document.getElementById('schoolNameSubHeader').classList.add('hidden');
+            loader.classList.remove('hidden');
+
+            titleEl.textContent = title;
+            msgEl.textContent = msg;
+            if (isError) {
+                spinner.className = 'w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4 text-amber-600 text-2xl';
+                spinner.innerHTML = '<i class="fas fa-wifi"></i>';
+            } else {
+                spinner.className = 'w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-600 text-2xl';
+                spinner.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            }
+            retryBox.classList.toggle('hidden', !showRetry);
+        }
+
+        async function handleDirectLinkAccess(udise, token, password, localSchools) {
+            // If this device is already logged into the exact same school, enter immediately
+            if (localSchools.length > 0 && localSchools[0].udise === udise) {
+                window.history.replaceState(null, '', window.location.pathname);
+                enterSchool(localSchools[0]);
+                return;
+            }
+
+            // If device has another school open, check for unsynced local data before switching
+            if (localSchools.length > 0 && localSchools[0].udise !== udise) {
+                const unsyncedCount = await new Promise(resolve => {
+                    const tx = db.transaction(['students'], 'readonly');
+                    tx.objectStore('students').getAll().onsuccess = ev => {
+                        resolve(ev.target.result.filter(s => !s.synced).length);
+                    };
+                });
+                if (unsyncedCount > 0) {
+                    const currentName = localSchools[0].realSchoolName || localSchools[0].name || 'another school';
+                    const ok = await showConfirm(
+                        `This device has ${unsyncedCount} unsynced student(s) for ${currentName}. Switch to the new school link anyway? (Unsynced entries will be cleared.)`,
+                        "Switch School?",
+                        "Switch School"
+                    );
+                    if (!ok) {
+                        window.history.replaceState(null, '', window.location.pathname);
+                        enterSchool(localSchools[0]);
+                        return;
+                    }
+                }
+            }
+
+            setDirectLoaderState("Opening Your School Portal...", "Setting up direct access without login. Please wait...");
+
+            if (!navigator.onLine) {
+                setDirectLoaderState(
+                    "Internet Required",
+                    "Please connect to the internet once to open your school via this direct link, then tap Retry.",
+                    true,
+                    true
+                );
+                return;
+            }
+
+            try {
+                const schoolDoc = await firestore.collection('schools').doc(udise).get();
+                let sData = null;
+
+                if (schoolDoc.exists) {
+                    sData = schoolDoc.data();
+                    const expectedPass = sData.appPassword || DEFAULT_SCHOOL_PASSWORD;
+                    const tokenValid = Boolean(token && sData.directToken && sData.directToken === token);
+                    const passValid = Boolean(password && password === expectedPass);
+
+                    if (!tokenValid && !passValid) {
+                        showToast("This direct link is invalid or has been revoked. Please contact Admin.", "error");
+                        window.history.replaceState(null, '', window.location.pathname);
+                        if (localSchools.length > 0) enterSchool(localSchools[0]);
+                        else showAuthScreen();
+                        return;
+                    }
+                } else {
+                    // Fallback for legacy student-only schools if password matches default
+                    if (password && password === DEFAULT_SCHOOL_PASSWORD) {
+                        const legacySnap = await firestore.collection('students').where('udise', '==', udise).limit(1).get();
+                        if (!legacySnap.empty) {
+                            const st = legacySnap.docs[0].data();
+                            sData = {
+                                schoolType: 'govt',
+                                name: st.schoolName || 'School ' + udise,
+                                udise: udise,
+                                appPassword: DEFAULT_SCHOOL_PASSWORD,
+                                directToken: generateDirectToken(),
+                                phone: st.hmPhone || '',
+                                block: st.block || '',
+                                district: st.district || '',
+                                pin: st.pin || '',
+                                hmSignature: st.hmSignature || '',
+                                customFields: ['name', 'class', 'roll', 'dob', 'blood', 'phone'],
+                                createdAt: Date.now(),
+                                lastModified: Date.now(),
+                                importStatus: 'manual'
+                            };
+                            firestore.collection('schools').doc(udise).set(sData, { merge: true }).catch(err => console.error(err));
+                        }
+                    }
+                    if (!sData) {
+                        showToast("Direct link invalid: School not found.", "error");
+                        window.history.replaceState(null, '', window.location.pathname);
+                        if (localSchools.length > 0) enterSchool(localSchools[0]);
+                        else showAuthScreen();
+                        return;
+                    }
+                }
+
+                // Clear previous school's local cache if switching
+                if (localSchools.length > 0 && localSchools[0].udise !== udise) {
+                    if (unsubscribeRealtime) { unsubscribeRealtime(); unsubscribeRealtime = null; }
+                    if (unsubscribeSchool) { unsubscribeSchool(); unsubscribeSchool = null; }
+                    await new Promise((resolve, reject) => {
+                        const clearTx = db.transaction(['schools', 'students'], 'readwrite');
+                        clearTx.objectStore('schools').clear();
+                        clearTx.objectStore('students').clear();
+                        clearTx.oncomplete = resolve;
+                        clearTx.onerror = reject;
+                    });
+                }
+
+                window.history.replaceState(null, '', window.location.pathname);
+                showToast(`Welcome to ${sData.name || udise}!`, "success");
+                await completeSchoolLogin(udise, sData);
+            } catch (err) {
+                console.error("Direct link access error:", err);
+                setDirectLoaderState(
+                    "Connection Error",
+                    "Could not open the school link right now. Please check your internet connection and tap Retry.",
+                    true,
+                    true
+                );
+            }
+        }
+
         function loadSchools() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const magicU = (urlParams.get('u') || '').trim();
+            const magicT = (urlParams.get('t') || '').trim();
+            const magicP = (urlParams.get('p') || '').trim();
+            const hasDirectLink = Boolean(magicU && (magicT || magicP));
+
             const tx = db.transaction(['schools'], 'readonly');
-            tx.objectStore('schools').getAll().onsuccess = e => {
+            tx.objectStore('schools').getAll().onsuccess = async e => {
                 const schools = e.target.result;
-                if(schools.length > 0) {
+                if (hasDirectLink) {
+                    await handleDirectLinkAccess(magicU, magicT, magicP, schools);
+                    return;
+                }
+                if (schools.length > 0) {
                     enterSchool(schools[0]);
                 } else {
-                    document.getElementById('authSection').classList.remove('hidden');
-                    document.getElementById('entrySection').classList.add('hidden');
-                    document.getElementById('sidebarEditProfileBtn').classList.add('hidden');
-                    document.getElementById('schoolNameSubHeader').classList.add('hidden');
-
-                    const urlParams = new URLSearchParams(window.location.search);
-                    const magicU = urlParams.get('u');
-                    const magicP = urlParams.get('p');
-                    if(magicU && magicP) {
-                        document.getElementById('loginUdise').value = magicU;
-                        document.getElementById('loginPass').value = magicP;
-                        window.history.replaceState(null, '', window.location.pathname);
-                        setTimeout(() => { window.loginSchool(); }, 500);
-                    }
+                    showAuthScreen();
                 }
             };
         }
@@ -1662,6 +1883,8 @@
             if (!currentSchoolData.source) currentSchoolData.source = 'manual';
             if (!currentSchoolData.importStatus) currentSchoolData.importStatus = 'manual';
 
+            const directLoader = document.getElementById('directAccessLoader');
+            if (directLoader) directLoader.classList.add('hidden');
             document.getElementById('authSection').classList.add('hidden');
             document.getElementById('entrySection').classList.remove('hidden');
             document.getElementById('sidebarEditProfileBtn').classList.remove('hidden');
@@ -1757,8 +1980,8 @@
             const newUdise = document.getElementById('editSchoolUdise').value.trim();
 
             if(!newName) return showToast("Name cannot be empty", "error");
-            if(!newUdise) return showToast("UDISE Number is mandatory.", "error");
-            if(!/^\d{11}$/.test(newUdise)) return showToast("UDISE must be exactly 11 digits.", "error");
+            if(!newUdise) return showToast("School Code / UDISE is mandatory.", "error");
+            if(currentSchoolData.schoolType !== 'private' && !/^\d{11}$/.test(newUdise)) return showToast("UDISE must be exactly 11 digits.", "error");
 
             const btn = document.getElementById('saveSchoolEditBtn');
             const origText = btn.innerHTML;

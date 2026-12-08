@@ -47,7 +47,7 @@
     .school-card-content { cursor: pointer; flex: 1;}
     .school-card-content h3 { color: #1a1a1a; margin-top: 0; font-size: 1.25rem;}
     .school-meta { font-size: 14px; color: #555; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;}
-    .school-actions { margin-top: 20px; padding-top: 15px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; }
+    .school-actions { margin-top: 20px; padding-top: 15px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
     
     .detail-header { background: white; padding: 24px; border-radius: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: start; box-shadow: 0 2px 12px rgba(0,0,0,0.04); border: 1px solid #eaeaea;}
     .hm-sign-img { height: 60px; border: 1px dashed #ccc; margin-top: 8px; background: #fdfdfd; padding: 4px; border-radius: 4px; object-fit: contain;}
@@ -109,6 +109,7 @@
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap: wrap; gap: 15px;">
         <h1 style="margin:0;">Master Admin Panel</h1>
         <div class="button-group">
+            <button class="btn btn-info" id="newSchoolDirectBtn" onclick="openNewSchoolModal()"><i class="fas fa-plus-circle"></i> New School / Direct Link</button>
             <button class="btn btn-success" id="quickSyncBtn" onclick="quickSync()"><i class="fas fa-bolt"></i> Quick Sync</button>
             <button class="btn btn-primary" id="fullSyncBtn" onclick="fullResync()"><i class="fas fa-sync"></i> Full Refresh</button>
             <button class="btn btn-warning" id="downloadRawBtn" onclick="exportBackup()"><i class="fas fa-save"></i> Backup</button>
@@ -363,8 +364,8 @@
         <div style="background: #e6f2ff; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #b8daff;">
             <div class="form-group" style="margin-bottom: 0;">
                 <label style="color: #004085;"><i class="fas fa-lock"></i> App Login Password</label>
-                <input type="text" id="esAppPassword" placeholder="e.g. MySchool@123" style="border-color: #b8daff;">
-                <small style="color: #666; display: block; margin-top: 4px;">The password they use to log into the app.</small>
+                <input type="text" id="esAppPassword" placeholder="Default: School@123" style="border-color: #b8daff;">
+                <small style="color: #666; display: block; margin-top: 4px;">The password they use to log into the app (Default: <b>School@123</b>).</small>
             </div>
         </div>
 
@@ -462,6 +463,116 @@
     </div>
 </div>
 
+<!-- NEW SCHOOL & DIRECT LINK MODAL -->
+<div id="newSchoolModal" class="modal">
+    <div class="modal-content" style="max-width: 500px;">
+        <h3 style="color:#0b53a0; margin-top:0;"><i class="fas fa-plus-circle"></i> New School & Direct Link</h3>
+        <p style="font-size:13px; color:#555; margin-top:-10px; margin-bottom:18px;">Pre-create a new school and get a direct access link so the school can open their page immediately without login or signup.</p>
+
+        <div class="form-group">
+            <label>School Type</label>
+            <select id="nsType" onchange="toggleNewSchoolType()" style="width:100%;">
+                <option value="govt">Government School</option>
+                <option value="private">Private / Public School</option>
+            </select>
+        </div>
+
+        <div style="display:flex; gap:12px;">
+            <div class="form-group" style="flex:1;">
+                <label id="nsUdiseLabel">11-Digit UDISE Code *</label>
+                <input type="text" id="nsUdise" maxlength="11" placeholder="Enter UDISE / Code" style="width:100%; font-family:monospace; font-weight:bold;">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label>Mobile No. <span style="font-weight:normal; color:#888;">(Optional)</span></label>
+                <input type="tel" id="nsPhone" maxlength="10" placeholder="10-digit WhatsApp" style="width:100%;">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>School Name *</label>
+            <input type="text" id="nsName" placeholder="e.g. Govt. Primary School / Delhi Public School" style="width:100%;">
+        </div>
+
+        <div style="display:flex; gap:12px;">
+            <div class="form-group" style="flex:1;">
+                <label>Block <span style="font-weight:normal; color:#888;">(Optional)</span></label>
+                <input type="text" id="nsBlock" placeholder="Block" style="width:100%;">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label>District <span style="font-weight:normal; color:#888;">(Optional)</span></label>
+                <input type="text" id="nsDistrict" placeholder="District" style="width:100%;">
+            </div>
+            <div class="form-group" style="width:110px;">
+                <label>Pin</label>
+                <input type="number" id="nsPin" placeholder="Pin" style="width:100%;">
+            </div>
+        </div>
+
+        <div id="nsPrivateFieldsBox" class="hidden" style="background:#f3e8ff; padding:12px 14px; border-radius:10px; margin-bottom:15px; border:1px solid #d8b4fe;">
+            <label style="color:#6b21a8; font-weight:700; font-size:13px; display:block; margin-bottom:8px;"><i class="fas fa-tags"></i> Private ID Card Fields (Max 7)</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:13px;">
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="ns-pvt-cb" value="name" checked disabled> Name (Req)</label>
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="ns-pvt-cb" value="class" checked> Class</label>
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="ns-pvt-cb" value="roll" checked> Roll No.</label>
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="ns-pvt-cb" value="dob" checked> DOB</label>
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="ns-pvt-cb" value="blood" checked> Blood Group</label>
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="ns-pvt-cb" value="phone" checked> Mobile No.</label>
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="ns-pvt-cb" value="father"> Father's Name</label>
+                <label style="display:flex; align-items:center; gap:6px;"><input type="checkbox" class="ns-pvt-cb" value="mother"> Mother's Name</label>
+                <label style="display:flex; align-items:center; gap:6px; grid-column:span 2;"><input type="checkbox" class="ns-pvt-cb" value="address"> Address</label>
+            </div>
+        </div>
+
+        <div style="background:#e6f2ff; padding:12px 14px; border-radius:10px; margin-bottom:15px; border:1px solid #b8daff;">
+            <label style="color:#004085; font-weight:700; font-size:13px; display:block; margin-bottom:5px;"><i class="fas fa-lock"></i> Default Login Password</label>
+            <input type="text" id="nsPassword" value="School@123" placeholder="Default: School@123" style="width:100%; border-color:#b8daff;">
+            <small style="color:#555; display:block; margin-top:4px;">Used if the school ever logs in manually. Direct link skips login completely.</small>
+        </div>
+
+        <div class="modal-btns">
+            <button class="btn btn-secondary" onclick="document.getElementById('newSchoolModal').style.display='none'">Cancel</button>
+            <button class="btn btn-success" id="createNewSchoolBtn" onclick="createNewSchoolAndShare()"><i class="fas fa-link"></i> Create & Get Direct Link</button>
+        </div>
+    </div>
+</div>
+
+<!-- SHARE DIRECT LINK MODAL -->
+<div id="shareLinkModal" class="modal">
+    <div class="modal-content" style="max-width: 520px;">
+        <h3 style="color:#0b53a0; margin-top:0;"><i class="fas fa-link"></i> Direct Access Link</h3>
+        <div id="slSchoolSummary" style="background:#f8fbff; border:1px solid #cce5ff; padding:12px 14px; border-radius:10px; margin-bottom:16px; font-size:13.5px; line-height:1.5;"></div>
+
+        <div class="form-group">
+            <label style="display:flex; justify-content:space-between; align-items:center;">
+                <span><i class="fas fa-globe"></i> App URL (index.html location)</span>
+                <span style="font-size:11px; color:#666; font-weight:normal;">Saved automatically</span>
+            </label>
+            <input type="text" id="slBaseUrl" oninput="onShareBaseUrlChange()" placeholder="https://your-site.com/index.html" style="width:100%; font-size:13px;">
+            <div id="slLocalWarn" class="hidden" style="background:#fff3cd; color:#856404; border:1px solid #ffeeba; padding:8px 10px; border-radius:6px; font-size:12px; margin-top:6px;">
+                <i class="fas fa-exclamation-triangle"></i> You opened Admin locally (<code>file://</code>). Enter your live website URL above before sharing with schools!
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label><i class="fas fa-magic"></i> Direct Link (No Login / No Signup)</label>
+            <div style="display:flex; gap:8px;">
+                <input type="text" id="slDirectUrl" readonly onclick="this.select()" style="flex:1; background:#f4f7f6; font-family:monospace; font-size:12px; color:#0b53a0;">
+                <button class="btn btn-primary" id="slCopyBtn" onclick="copyDirectLink()" style="white-space:nowrap;"><i class="fas fa-copy"></i> Copy</button>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+            <button class="btn btn-success" onclick="shareDirectLinkWhatsApp()" style="flex:1; background:#25D366;"><i class="fab fa-whatsapp"></i> Share on WhatsApp</button>
+            <button class="btn btn-outline" id="slCopyMsgBtn" onclick="copyShareMessage()" style="flex:1;"><i class="fas fa-comment-alt"></i> Copy Full Message</button>
+        </div>
+
+        <div style="margin-top:18px; padding-top:14px; border-top:1px solid #eee; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <button class="btn btn-outline" id="slRegenBtn" onclick="regenerateDirectLink()" style="font-size:12px; padding:7px 12px; color:#dc3545; border-color:#f5c2c7;"><i class="fas fa-sync-alt"></i> Regenerate Link</button>
+            <button class="btn btn-secondary" onclick="document.getElementById('shareLinkModal').style.display='none'">Close</button>
+        </div>
+    </div>
+</div>
+
 <!-- Custom Alert/Confirm Modal -->
 <div id="customAlertModal" class="modal" style="z-index: 9999;">
     <div class="modal-content" style="text-align:center; max-width: 350px;">
@@ -485,6 +596,35 @@ const SCHOOL_NAME_POS = { x: 121, y: 55, maxX: 611 };
 const ADDR_POS = { x: 198, y: 94 };
 const SIGN_POS = { x: 434, y: 850, maxW: 180, maxH: 80 };
 const DEFAULT_PRIVATE_FIELDS = ['name', 'class', 'roll', 'dob', 'blood', 'phone'];
+const DEFAULT_SCHOOL_PASSWORD = "School@123";
+
+function generateDirectToken() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    let token = '';
+    if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint8Array(14);
+        window.crypto.getRandomValues(arr);
+        for (let i = 0; i < arr.length; i++) token += chars[arr[i] % chars.length];
+    } else {
+        for (let i = 0; i < 14; i++) token += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return token;
+}
+
+function getDefaultAppBaseUrl() {
+    const saved = (localStorage.getItem('adminAppBaseUrl') || '').trim();
+    if (saved) return saved;
+    try {
+        return new URL('index.html', window.location.href).href.split('?')[0].split('#')[0];
+    } catch (e) {
+        return 'index.html';
+    }
+}
+
+function buildDirectLink(baseUrl, udise, token) {
+    const cleanBase = (baseUrl || getDefaultAppBaseUrl()).trim().split('?')[0].split('#')[0];
+    return `${cleanBase}?direct=1&u=${encodeURIComponent(udise)}&t=${encodeURIComponent(token)}`;
+}
 
 window.odiaDigits = ['୦','୧','୨','୩','୪','୫','୬','୭','୮','୯'];
 
@@ -750,7 +890,7 @@ async function rebuildSchoolsMap() {
                     block: d.block||'', district: d.district||'', pin: d.pin||'',
                     udise: udise, phone: d.hmPhone||d.mobile||'', signature: d.hmSignature||'',
                     latestActivity: 0, firstActivity: Infinity, sources: {}, rawNameCounts: {}, missingUdise: !d.udise,
-                    schoolType: 'govt', appPassword: '', udisePass: '', customFields: [], layoutSettings: null, privateTemplateUrl: null
+                    schoolType: 'govt', appPassword: '', directToken: '', udisePass: '', customFields: [], layoutSettings: null, privateTemplateUrl: null
                 };
             }
             
@@ -787,7 +927,7 @@ async function rebuildSchoolsMap() {
                     name: d.name || 'New Registration (0 Students)', completedCount: 0, pendingCount: 0,
                     block: '', district: '', pin: '', udise: udise, phone: '', signature: '',
                     latestActivity: d.lastModified || d.createdAt || 0, firstActivity: Infinity, sources: {}, rawNameCounts: {}, missingUdise: false,
-                    schoolType: 'govt', appPassword: '', udisePass: '', customFields: [], layoutSettings: null, privateTemplateUrl: null
+                    schoolType: 'govt', appPassword: '', directToken: '', udisePass: '', customFields: [], layoutSettings: null, privateTemplateUrl: null
                 };
             }
             
@@ -800,6 +940,7 @@ async function rebuildSchoolsMap() {
                 newMap[udise].signature = d.hmSignature || newMap[udise].signature;
                 newMap[udise].schoolType = d.schoolType || 'govt'; 
                 newMap[udise].appPassword = d.appPassword || ''; 
+                newMap[udise].directToken = d.directToken || ''; 
                 newMap[udise].udisePass = d.udisePass || d.password || ''; 
                 newMap[udise].customFields = d.customFields || []; 
                 newMap[udise].layoutSettings = d.layoutSettings || null;
@@ -842,13 +983,14 @@ async function quickSync() {
             const d = doc.data();
             let udise = doc.id;
             if(!schoolsMap[udise]) {
-                schoolsMap[udise] = { completedCount:0, pendingCount:0, sources:{}, rawNameCounts:{}, missingUdise:false, schoolType:'govt', appPassword:'', udisePass:'', customFields:[], layoutSettings: null, privateTemplateUrl: null, latestActivity: 0, firstActivity: Infinity };
+                schoolsMap[udise] = { completedCount:0, pendingCount:0, sources:{}, rawNameCounts:{}, missingUdise:false, schoolType:'govt', appPassword:'', directToken:'', udisePass:'', customFields:[], layoutSettings: null, privateTemplateUrl: null, latestActivity: 0, firstActivity: Infinity };
             }
             Object.assign(schoolsMap[udise], {
                 name: d.name, block: d.block, district: d.district, pin: d.pin,
                 udise: udise, phone: d.phone || d.hmPhone, signature: d.hmSignature,
                 schoolType: d.schoolType || 'govt',
                 appPassword: d.appPassword || '',
+                directToken: d.directToken || schoolsMap[udise].directToken || '',
                 udisePass: d.udisePass || d.password || '',
                 customFields: d.customFields || [],
                 layoutSettings: d.layoutSettings || null,
@@ -920,7 +1062,7 @@ async function quickSync() {
                     name: best, completedCount: comp, pendingCount: pend,
                     block: '', district: '', pin: '', udise: udise, phone: '', signature: '',
                     latestActivity: maxId, firstActivity: maxId, sources: vars, rawNameCounts: rawCounts, missingUdise: field==='schoolName',
-                    schoolType: 'govt', appPassword: '', udisePass: '', customFields: [], layoutSettings: null, privateTemplateUrl: null
+                    schoolType: 'govt', appPassword: '', directToken: '', udisePass: '', customFields: [], layoutSettings: null, privateTemplateUrl: null
                 };
             }
         }
@@ -986,14 +1128,13 @@ function renderDashboard(){
         const isCompleted = (s.completedCount > 0 && (s.pendingCount || 0) === 0);
         const tickHtml = isCompleted ? `<div style="position:absolute; top:-10px; right:-10px; background:#28a745; color:white; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 10px rgba(0,0,0,0.15); font-size:16px; z-index:10; border: 3px solid white;"><i class="fas fa-check"></i></div>` : '';
 
-        let credsHtml = '';
-        if (s.appPassword || s.udisePass) {
-            credsHtml = `<div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px;">`;
-            if (s.appPassword) credsHtml += `<div style="padding: 6px 10px; background: #e6f2ff; border: 1px solid #b8daff; border-radius: 6px; font-size: 12px; color: #004085;"><i class="fas fa-lock"></i> App Pass: <b>${escapeHtml(s.appPassword)}</b></div>`;
-            if (s.udisePass && activeTab === 'govt') credsHtml += `<div style="padding: 6px 10px; background: #fff3cd; border: 1px solid #ffeeba; border-radius: 6px; font-size: 12px; color: #856404;"><i class="fas fa-university"></i> Govt Pass: <b>${escapeHtml(s.udisePass)}</b></div>`;
-            if (s.udisePass && activeTab === 'private') credsHtml += `<div style="padding: 6px 10px; background: #f3e8ff; border: 1px solid #d8b4fe; border-radius: 6px; font-size: 12px; color: #6b21a8;"><i class="fas fa-magic"></i> Auto Pass: <b>${escapeHtml(s.udisePass)}</b></div>`;
-            credsHtml += `</div>`;
-        }
+        const effectivePass = s.appPassword || DEFAULT_SCHOOL_PASSWORD;
+        const passTag = s.appPassword ? '' : ' <span style="opacity:0.75; font-size:10px;">(Default)</span>';
+        let credsHtml = `<div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px;">`;
+        credsHtml += `<div style="padding: 6px 10px; background: #e6f2ff; border: 1px solid #b8daff; border-radius: 6px; font-size: 12px; color: #004085;"><i class="fas fa-lock"></i> App Pass: <b>${escapeHtml(effectivePass)}</b>${passTag}</div>`;
+        if (s.udisePass && activeTab === 'govt') credsHtml += `<div style="padding: 6px 10px; background: #fff3cd; border: 1px solid #ffeeba; border-radius: 6px; font-size: 12px; color: #856404;"><i class="fas fa-university"></i> Govt Pass: <b>${escapeHtml(s.udisePass)}</b></div>`;
+        if (s.udisePass && activeTab === 'private') credsHtml += `<div style="padding: 6px 10px; background: #f3e8ff; border: 1px solid #d8b4fe; border-radius: 6px; font-size: 12px; color: #6b21a8;"><i class="fas fa-magic"></i> Auto Pass: <b>${escapeHtml(s.udisePass)}</b></div>`;
+        credsHtml += `</div>`;
 
         const statsHtml = `<div style="margin-top:8px; font-size:12px; display:flex; gap:10px;">
             <span style="color:#28a745"><i class="fas fa-check-circle"></i> ${s.completedCount || 0} Ready to Print</span>
@@ -1011,6 +1152,7 @@ function renderDashboard(){
                 ${credsHtml}
             </div>
             <div class="school-actions">
+                <button class="btn btn-info" style="padding: 6px 14px; font-size:13px; display:flex; align-items:center; gap:5px;" onclick="openShareLinkModal('${escapeJs(udise)}')" title="Share Direct Access Link (No Login)"><i class="fas fa-link"></i> Direct Link</button>
                 <button class="btn btn-outline" style="padding: 6px 14px; font-size:13px; display:flex; align-items:center; gap:5px;" onclick="openSchoolEdit('${escapeJs(udise)}')"><i class="fas fa-sliders-h text-xs"></i> Config</button>
             </div>
         `;
@@ -1057,8 +1199,9 @@ function openSchoolDetail(udise){
     document.getElementById('viewSchoolNameMaster').innerHTML = `<i class="fas ${s.schoolType==='private'?'fa-building':'fa-school'}" style="color:${s.schoolType==='private'?'#6b21a8':'#007bff'}; margin-right:8px;"></i>${escapeHtml(s.name || 'Unnamed School')}`;
     
     const credEl = document.getElementById('viewCredentials');
-    let credHtml = '';
-    if (s.appPassword) credHtml += `<div style="background:#e6f2ff; color:#004085; padding:8px 15px; border-radius:8px; border:1px solid #b8daff; font-size:14px;"><i class="fas fa-lock"></i> App Pass: <b>${escapeHtml(s.appPassword)}</b></div>`;
+    const effectivePass = s.appPassword || DEFAULT_SCHOOL_PASSWORD;
+    const passTag = s.appPassword ? '' : ' <span style="opacity:0.75; font-size:11px;">(Default)</span>';
+    let credHtml = `<div style="background:#e6f2ff; color:#004085; padding:8px 15px; border-radius:8px; border:1px solid #b8daff; font-size:14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;"><span><i class="fas fa-lock"></i> App Pass: <b>${escapeHtml(effectivePass)}</b>${passTag}</span> <button onclick="openShareLinkModal('${escapeJs(udise)}')" class="btn btn-info" style="padding: 5px 12px; font-size: 12px; margin-left: auto;"><i class="fas fa-link"></i> Share Direct Link</button></div>`;
     
     // Updated: Inject the Wrong Password Button
     if (s.udisePass && s.schoolType !== 'private') credHtml += `<div style="background:#fff3cd; color:#856404; padding:8px 15px; border-radius:8px; border:1px solid #ffeeba; font-size:14px; display:flex; align-items:center; gap:10px;"><i class="fas fa-university"></i> Govt Pass: <b>${escapeHtml(s.udisePass)}</b> <button onclick="markWrongPassword('${escapeJs(udise)}')" class="btn btn-danger" style="padding: 4px 8px; font-size: 11px; margin-left: auto;">❌ Wrong Password</button></div>`;
@@ -1705,7 +1848,7 @@ async function openSchoolEdit(udise){
     document.getElementById('esPin').value = s.pin || ''; 
     document.getElementById('esUdise').value = s.udise || '';
     
-    document.getElementById('esAppPassword').value = s.appPassword || '';
+    document.getElementById('esAppPassword').value = s.appPassword || DEFAULT_SCHOOL_PASSWORD;
     document.getElementById('esUdisePass').value = s.udisePass || '';
 
     const pContainer = document.getElementById('esPrivateFieldsContainer');
@@ -1757,7 +1900,7 @@ document.getElementById('saveSchoolBtn').onclick = async () => {
         district: document.getElementById('esDistrict').value.trim(),
         pin: document.getElementById('esPin').value.trim(),
         udise: newUdise,
-        appPassword: document.getElementById('esAppPassword').value.trim(),
+        appPassword: document.getElementById('esAppPassword').value.trim() || DEFAULT_SCHOOL_PASSWORD,
         udisePass: document.getElementById('esUdisePass').value.trim(),
         lastModified: Date.now()
     };
@@ -2299,6 +2442,335 @@ window.addEventListener('mouseup', handleCanvasPointerUp);
 plCanvas.addEventListener('touchstart', handleCanvasPointerDown, {passive: false});
 plCanvas.addEventListener('touchmove', handleCanvasPointerMove, {passive: false});
 window.addEventListener('touchend', handleCanvasPointerUp);
+
+// ================= NEW SCHOOL, DIRECT LINK & DEFAULT PASSWORD TOOLS =================
+let activeShareUdise = null;
+
+document.querySelectorAll('.ns-pvt-cb').forEach(cb => {
+    cb.addEventListener('change', () => {
+        if (!cb.checked) return;
+        if (document.querySelectorAll('.ns-pvt-cb:checked').length > 7) {
+            cb.checked = false;
+            showMsg("Maximum 7 fields allowed on the ID Card.");
+        }
+    });
+});
+
+function toggleNewSchoolType() {
+    const type = document.getElementById('nsType').value;
+    const isPvt = type === 'private';
+    document.getElementById('nsUdiseLabel').textContent = isPvt ? 'School Code / UDISE *' : '11-Digit UDISE Code *';
+    document.getElementById('nsPrivateFieldsBox').classList.toggle('hidden', !isPvt);
+}
+
+function openNewSchoolModal() {
+    document.getElementById('nsType').value = activeTab === 'private' ? 'private' : 'govt';
+    toggleNewSchoolType();
+    document.getElementById('nsUdise').value = '';
+    document.getElementById('nsName').value = '';
+    document.getElementById('nsPhone').value = '';
+    document.getElementById('nsBlock').value = '';
+    document.getElementById('nsDistrict').value = '';
+    document.getElementById('nsPin').value = '';
+    document.getElementById('nsPassword').value = DEFAULT_SCHOOL_PASSWORD;
+
+    document.querySelectorAll('.ns-pvt-cb').forEach(cb => {
+        cb.checked = DEFAULT_PRIVATE_FIELDS.includes(cb.value);
+    });
+
+    document.getElementById('newSchoolModal').style.display = 'flex';
+    setTimeout(() => document.getElementById('nsUdise').focus(), 50);
+}
+
+async function createNewSchoolAndShare() {
+    const type = document.getElementById('nsType').value;
+    const udise = document.getElementById('nsUdise').value.trim();
+    const name = document.getElementById('nsName').value.trim();
+    const phone = document.getElementById('nsPhone').value.trim();
+    const block = document.getElementById('nsBlock').value.trim();
+    const district = document.getElementById('nsDistrict').value.trim();
+    const pin = document.getElementById('nsPin').value.trim();
+    const appPassword = document.getElementById('nsPassword').value.trim() || DEFAULT_SCHOOL_PASSWORD;
+
+    if (!udise || !name) {
+        await showMsg("Please enter both UDISE / School Code and School Name.");
+        return;
+    }
+    if (type === 'govt' && !/^\d{11}$/.test(udise)) {
+        const proceed = await showMsg(`UDISE <b>${escapeHtml(udise)}</b> is not 11 digits. Continue creating this Government school anyway?`, true);
+        if (!proceed) return;
+    }
+
+    const btn = document.getElementById('createNewSchoolBtn');
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = "<i class='fas fa-spinner fa-spin'></i> Creating...";
+
+    try {
+        const existingDoc = await db.collection('schools').doc(udise).get();
+        if (existingDoc.exists) {
+            const d = existingDoc.data();
+            if (!schoolsMap[udise]) {
+                schoolsMap[udise] = {
+                    name: d.name || name, completedCount: 0, pendingCount: 0,
+                    block: d.block || '', district: d.district || '', pin: d.pin || '',
+                    udise: udise, phone: d.phone || '', signature: d.hmSignature || '',
+                    latestActivity: d.lastModified || Date.now(), firstActivity: d.createdAt || Date.now(),
+                    sources: {}, rawNameCounts: {}, missingUdise: false,
+                    schoolType: d.schoolType || 'govt',
+                    appPassword: d.appPassword || DEFAULT_SCHOOL_PASSWORD,
+                    directToken: d.directToken || '',
+                    udisePass: d.udisePass || '',
+                    customFields: d.customFields || DEFAULT_PRIVATE_FIELDS,
+                    layoutSettings: d.layoutSettings || null,
+                    privateTemplateUrl: d.privateTemplateUrl || null
+                };
+                localStorage.setItem('adminSchoolsMap', JSON.stringify(schoolsMap));
+                renderDashboard();
+            }
+            const openExisting = await showMsg(
+                `A school with UDISE <b>${escapeHtml(udise)}</b> (${escapeHtml(d.name || schoolsMap[udise].name)}) already exists!<br><br>Open its Direct Access Link instead?`,
+                true
+            );
+            document.getElementById('newSchoolModal').style.display = 'none';
+            if (openExisting) await openShareLinkModal(udise);
+            return;
+        }
+
+        const customFields = type === 'private'
+            ? Array.from(document.querySelectorAll('.ns-pvt-cb:checked')).map(cb => cb.value)
+            : [...DEFAULT_PRIVATE_FIELDS];
+        const directToken = generateDirectToken();
+        const now = Date.now();
+
+        const schoolDocData = {
+            schoolType: type,
+            name: name,
+            udise: udise,
+            appPassword: appPassword,
+            directToken: directToken,
+            phone: phone,
+            block: block,
+            district: district,
+            pin: pin,
+            customFields: customFields,
+            hmSignature: '',
+            createdAt: now,
+            lastModified: now,
+            importStatus: 'manual'
+        };
+
+        await db.collection('schools').doc(udise).set(schoolDocData, { merge: true });
+
+        schoolsMap[udise] = {
+            name: name, completedCount: 0, pendingCount: 0,
+            block: block, district: district, pin: pin,
+            udise: udise, phone: phone, signature: '',
+            latestActivity: now, firstActivity: now,
+            sources: {}, rawNameCounts: {}, missingUdise: false,
+            schoolType: type,
+            appPassword: appPassword,
+            directToken: directToken,
+            udisePass: '',
+            customFields: customFields,
+            layoutSettings: null,
+            privateTemplateUrl: null
+        };
+        localStorage.setItem('adminSchoolsMap', JSON.stringify(schoolsMap));
+        if (activeTab !== type) switchTab(type);
+        else renderDashboard();
+
+        document.getElementById('newSchoolModal').style.display = 'none';
+        await openShareLinkModal(udise);
+    } catch (err) {
+        showMsg("Error creating school: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+    }
+}
+
+async function openShareLinkModal(udise) {
+    const s = schoolsMap[udise];
+    if (!s) {
+        await showMsg("School data not found.");
+        return;
+    }
+    if (udise.startsWith('NO_UDISE:')) {
+        await showMsg("This is a legacy school without a UDISE / School Code. Please open <b>Config</b> and assign a UDISE / School Code first before generating a direct link.");
+        return;
+    }
+
+    try {
+        let token = s.directToken || '';
+        let appPass = s.appPassword || '';
+
+        if (!token || !appPass) {
+            const liveDoc = await db.collection('schools').doc(udise).get();
+            const liveData = liveDoc.exists ? liveDoc.data() : {};
+            token = token || liveData.directToken || '';
+            appPass = appPass || liveData.appPassword || '';
+        }
+
+        const needsSave = !token || !appPass;
+        token = token || generateDirectToken();
+        appPass = appPass || DEFAULT_SCHOOL_PASSWORD;
+
+        if (needsSave) {
+            const now = Date.now();
+            await db.collection('schools').doc(udise).set({
+                name: s.name || 'School ' + udise,
+                udise: udise,
+                block: s.block || '',
+                district: s.district || '',
+                pin: s.pin || '',
+                phone: s.phone || '',
+                hmSignature: s.signature || '',
+                schoolType: s.schoolType || 'govt',
+                appPassword: appPass,
+                directToken: token,
+                customFields: (s.customFields && s.customFields.length > 0) ? s.customFields : DEFAULT_PRIVATE_FIELDS,
+                importStatus: s.importStatus || 'manual',
+                lastModified: now
+            }, { merge: true });
+
+            s.latestActivity = now;
+        }
+
+        if (s.directToken !== token || s.appPassword !== appPass) {
+            s.directToken = token;
+            s.appPassword = appPass;
+            localStorage.setItem('adminSchoolsMap', JSON.stringify(schoolsMap));
+            renderDashboard();
+            if (activeUdise === udise) openSchoolDetail(udise);
+        }
+
+        activeShareUdise = udise;
+        const baseUrl = getDefaultAppBaseUrl();
+        document.getElementById('slBaseUrl').value = baseUrl;
+        document.getElementById('slSchoolSummary').innerHTML = `
+            <div style="font-weight:800; color:#0b53a0; font-size:15px;">${escapeHtml(s.name || 'Unnamed School')}</div>
+            <div style="color:#444; margin-top:4px;">UDISE / Code: <b>${escapeHtml(udise)}</b> &nbsp;|&nbsp; Backup Password: <b>${escapeHtml(appPass)}</b></div>
+        `;
+
+        updateShareLinkFields();
+        document.getElementById('shareLinkModal').style.display = 'flex';
+    } catch (err) {
+        showMsg("Error generating direct link: " + err.message);
+    }
+}
+
+function updateShareLinkFields() {
+    if (!activeShareUdise || !schoolsMap[activeShareUdise]) return;
+    const s = schoolsMap[activeShareUdise];
+    const baseUrl = document.getElementById('slBaseUrl').value.trim() || getDefaultAppBaseUrl();
+    const isLocalFile = baseUrl.toLowerCase().startsWith('file://');
+    document.getElementById('slLocalWarn').classList.toggle('hidden', !isLocalFile);
+    document.getElementById('slDirectUrl').value = buildDirectLink(baseUrl, activeShareUdise, s.directToken);
+}
+
+function onShareBaseUrlChange() {
+    const val = document.getElementById('slBaseUrl').value.trim();
+    if (val) localStorage.setItem('adminAppBaseUrl', val);
+    else localStorage.removeItem('adminAppBaseUrl');
+    updateShareLinkFields();
+}
+
+function getFormattedShareMessage() {
+    if (!activeShareUdise || !schoolsMap[activeShareUdise]) return '';
+    const s = schoolsMap[activeShareUdise];
+    const link = document.getElementById('slDirectUrl').value;
+    const pass = s.appPassword || DEFAULT_SCHOOL_PASSWORD;
+    return `Hello *${s.name || 'Sir/Madam'}*,\n\nClick the direct link below to open your *ID Cards Pro* portal directly (No Login / No Signup needed):\n${link}\n\n_(Backup Manual Login — School Code/UDISE: *${activeShareUdise}* | Password: *${pass}*)_`;
+}
+
+async function copyTextSafe(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch (e) {}
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    return ok;
+}
+
+async function copyDirectLink() {
+    const link = document.getElementById('slDirectUrl').value;
+    if (!link) return;
+    const ok = await copyTextSafe(link);
+    const btn = document.getElementById('slCopyBtn');
+    const orig = btn.innerHTML;
+    btn.innerHTML = ok ? '<i class="fas fa-check"></i> Copied!' : 'Select & Copy';
+    setTimeout(() => { btn.innerHTML = orig; }, 2000);
+}
+
+async function copyShareMessage() {
+    const msg = getFormattedShareMessage();
+    if (!msg) return;
+    const ok = await copyTextSafe(msg);
+    const btn = document.getElementById('slCopyMsgBtn');
+    const orig = btn.innerHTML;
+    btn.innerHTML = ok ? '<i class="fas fa-check"></i> Message Copied!' : 'Copy Failed';
+    setTimeout(() => { btn.innerHTML = orig; }, 2000);
+}
+
+function shareDirectLinkWhatsApp() {
+    if (!activeShareUdise || !schoolsMap[activeShareUdise]) return;
+    const s = schoolsMap[activeShareUdise];
+    const msg = getFormattedShareMessage();
+    const digits = (s.phone || '').replace(/\D/g, '');
+    let waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    if (digits.length === 10) {
+        waUrl = `https://wa.me/91${digits}?text=${encodeURIComponent(msg)}`;
+    } else if (digits.length > 10) {
+        waUrl = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+    }
+    window.open(waUrl, '_blank');
+}
+
+async function regenerateDirectLink() {
+    if (!activeShareUdise || !schoolsMap[activeShareUdise]) return;
+    const confirmed = await showMsg(
+        "Regenerate direct link? Any previously shared direct link for this school will stop working.",
+        true,
+        true
+    );
+    if (!confirmed) return;
+
+    const btn = document.getElementById('slRegenBtn');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = "<i class='fas fa-spinner fa-spin'></i> Regenerating...";
+
+    try {
+        const newToken = generateDirectToken();
+        const now = Date.now();
+        await db.collection('schools').doc(activeShareUdise).set({
+            directToken: newToken,
+            lastModified: now
+        }, { merge: true });
+
+        schoolsMap[activeShareUdise].directToken = newToken;
+        schoolsMap[activeShareUdise].latestActivity = now;
+        localStorage.setItem('adminSchoolsMap', JSON.stringify(schoolsMap));
+        updateShareLinkFields();
+        await showMsg("New direct link generated! The old link has been revoked.");
+    } catch (err) {
+        showMsg("Error regenerating link: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
+}
 </script>
 </body>
 </html>
